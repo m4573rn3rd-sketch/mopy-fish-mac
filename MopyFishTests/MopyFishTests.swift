@@ -1,6 +1,7 @@
 import AppKit
 import Metal
 import MetalKit
+import SceneKit
 import XCTest
 
 final class MopyFishTests: XCTestCase {
@@ -267,5 +268,49 @@ final class MopyFishTests: XCTestCase {
             XCTAssertGreaterThan(tex?.width ?? 0, 0)
             XCTAssertGreaterThan(tex?.height ?? 0, 0)
         }
+    }
+
+    @MainActor
+    func testFishColorsTankmatesAndBlender3DModelLoad() throws {
+        let graph = MopyAnimationGraph.parse(contents: datText)
+        let brain = MopyFishBrain(graphOverride: graph, startTimers: false)
+        brain.state = PersistedMopyState(fishName: "MOPy", soundEnabled: false)
+
+        // Color presets & custom hue
+        brain.applyColorPreset(.electricBlue)
+        XCTAssertEqual(brain.state.fishHueDegrees, 204.0, accuracy: 0.01)
+        brain.setFishColor(hueDegrees: 145.0, saturation: 1.2)
+        XCTAssertEqual(brain.state.fishHueDegrees, 145.0, accuracy: 0.01)
+        XCTAssertEqual(brain.state.fishSaturation, 1.2, accuracy: 0.01)
+
+        // Render mode toggle (4K Photo <-> 4K 3D Blender)
+        XCTAssertEqual(brain.state.renderMode, .classic4KMetal)
+        brain.toggleRenderMode()
+        XCTAssertEqual(brain.state.renderMode, .blender3D4K)
+        brain.toggleRenderMode()
+        XCTAssertEqual(brain.state.renderMode, .classic4KMetal)
+
+        // Add & animate companion tankmates
+        let buddy1 = try XCTUnwrap(brain.addTankmate(name: "Dory", preset: .electricBlue, scale: 0.72))
+        let buddy2 = try XCTUnwrap(brain.addTankmate(name: "Goldie", preset: .goldenSunburst, scale: 0.56))
+        XCTAssertEqual(brain.state.tankmates.count, 2)
+        for _ in 0..<25 {
+            brain.stepAnimation()
+        }
+        XCTAssertEqual(brain.tankmateSnapshots.count, 2)
+
+        brain.updateTankmateColor(id: buddy1.id, hueDegrees: 280.0, saturation: 1.1)
+        XCTAssertEqual(brain.state.tankmates.first(where: { $0.id == buddy1.id })?.hueDegrees ?? 0, 280.0, accuracy: 0.01)
+        brain.removeTankmate(id: buddy2.id)
+        XCTAssertEqual(brain.state.tankmates.count, 1)
+
+        // Verify Blender 5.3.1 4K 3D Parrot Fish USDZ loads cleanly in SceneKit!
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let usdzURL = root.appendingPathComponent("MopyFish/Resources/models/mopy_parrot_4k.usdz")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: usdzURL.path), "Missing Blender USDZ model")
+        let scn = try SCNScene(url: usdzURL, options: nil)
+        XCTAssertFalse(scn.rootNode.childNodes.isEmpty, "Expected 3D fish geometry nodes in mopy_parrot_4k.usdz")
     }
 }

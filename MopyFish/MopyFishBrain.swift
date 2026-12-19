@@ -235,10 +235,109 @@ struct FloatingHeart: Identifiable {
     var opacity: Double
 }
 
+enum FishRenderMode: String, CaseIterable, Codable, Identifiable {
+    case classic4KMetal = "4K Photo (Metal)"
+    case blender3D4K = "4K 3D (Blender)"
+
+    var id: String { rawValue }
+    var shortLabel: String {
+        switch self {
+        case .classic4KMetal: return "4K Photo"
+        case .blender3D4K: return "4K 3D"
+        }
+    }
+}
+
+enum FishColorPreset: String, CaseIterable, Identifiable {
+    case classicCoral = "Classic Coral"
+    case goldenSunburst = "Golden Sunburst"
+    case emeraldJade = "Emerald Jade"
+    case electricBlue = "Electric Blue"
+    case royalAmethyst = "Royal Amethyst"
+    case sakuraPink = "Sakura Pink"
+    case silverPearl = "Silver Pearl"
+
+    var id: String { rawValue }
+
+    var hueDegrees: Double {
+        switch self {
+        case .classicCoral: return 0.0
+        case .goldenSunburst: return 36.0
+        case .emeraldJade: return 122.0
+        case .electricBlue: return 204.0
+        case .royalAmethyst: return 274.0
+        case .sakuraPink: return 332.0
+        case .silverPearl: return 0.0
+        }
+    }
+
+    var saturationScale: Double {
+        switch self {
+        case .silverPearl: return 0.14
+        case .goldenSunburst, .electricBlue: return 1.15
+        default: return 1.05
+        }
+    }
+
+    var swatch: Color {
+        switch self {
+        case .classicCoral: return .orange
+        case .goldenSunburst: return .yellow
+        case .emeraldJade: return .green
+        case .electricBlue: return .blue
+        case .royalAmethyst: return .purple
+        case .sakuraPink: return .pink
+        case .silverPearl: return .gray
+        }
+    }
+}
+
+struct TankmateFish: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var name: String
+    var hueDegrees: Double
+    var saturationScale: Double
+    var scale: Double      // 0.55 = Baby, 0.72 = Medium, 0.88 = Large
+    var depthLayer: Double // -1 back .. +1 front
+}
+
+struct TankmateRuntime {
+    var clip: MopyClip?
+    var frameCursor: Int = 0
+    var loopRemaining: Int = 2
+    var currentFrameNumber: Int = 1
+    var previousFrameNumber: Int = 1
+    var currentFrameImage: NSImage?
+    var previousFrameImage: NSImage?
+    var lastFrameTimestamp: CFTimeInterval = CACurrentMediaTime()
+    var offset: CGSize = .zero
+    var targetOffset: CGSize = .zero
+    var swimPhase: Double = 0.0
+}
+
+struct TankmateRenderSnapshot {
+    let id: UUID
+    let name: String
+    let hueDegrees: Float
+    let saturationScale: Float
+    let scale: Float
+    let depthLayer: Float
+    let currentFrameNumber: Int
+    let previousFrameNumber: Int
+    let currentFrameImage: NSImage?
+    let previousFrameImage: NSImage?
+    let lastFrameTimestamp: CFTimeInterval
+    let offset: CGSize
+}
+
 struct PersistedMopyState: Codable, Identifiable, Equatable {
     var id: UUID = UUID()
     var fishName: String = "MOPy"
     var personality: FishPersonality = .playful
+    var fishHueDegrees: Double = 0.0
+    var fishSaturation: Double = 1.0
+    var renderMode: FishRenderMode = .classic4KMetal
+    var tankmates: [TankmateFish] = []
     var points: Int = 650
     var hunger: Double = 0.80        // 1.0 = full, 0.0 = starving
     var energy: Double = 0.85        // 1.0 = rested, 0.0 = exhausted
@@ -264,6 +363,10 @@ struct PersistedMopyState: Codable, Identifiable, Equatable {
         id: UUID = UUID(),
         fishName: String = "MOPy",
         personality: FishPersonality = .playful,
+        fishHueDegrees: Double = 0.0,
+        fishSaturation: Double = 1.0,
+        renderMode: FishRenderMode = .classic4KMetal,
+        tankmates: [TankmateFish] = [],
         points: Int = 650,
         hunger: Double = 0.80,
         energy: Double = 0.85,
@@ -288,6 +391,10 @@ struct PersistedMopyState: Codable, Identifiable, Equatable {
         self.id = id
         self.fishName = fishName
         self.personality = personality
+        self.fishHueDegrees = fishHueDegrees
+        self.fishSaturation = fishSaturation
+        self.renderMode = renderMode
+        self.tankmates = tankmates
         self.points = points
         self.hunger = hunger
         self.energy = energy
@@ -315,6 +422,10 @@ struct PersistedMopyState: Codable, Identifiable, Equatable {
         id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         fishName = try c.decodeIfPresent(String.self, forKey: .fishName) ?? "MOPy"
         personality = try c.decodeIfPresent(FishPersonality.self, forKey: .personality) ?? .playful
+        fishHueDegrees = try c.decodeIfPresent(Double.self, forKey: .fishHueDegrees) ?? 0.0
+        fishSaturation = try c.decodeIfPresent(Double.self, forKey: .fishSaturation) ?? 1.0
+        renderMode = try c.decodeIfPresent(FishRenderMode.self, forKey: .renderMode) ?? .classic4KMetal
+        tankmates = try c.decodeIfPresent([TankmateFish].self, forKey: .tankmates) ?? []
         points = try c.decodeIfPresent(Int.self, forKey: .points) ?? 650
         hunger = try c.decodeIfPresent(Double.self, forKey: .hunger) ?? 0.80
         energy = try c.decodeIfPresent(Double.self, forKey: .energy) ?? 0.85
@@ -360,6 +471,27 @@ final class MopyFishBrain: ObservableObject {
     @Published var flakes: [FoodFlake] = []
     @Published var hearts: [FloatingHeart] = []
     @Published var statusBanner: String = "Welcome back! Feed, Play, Nap, or visit the Store to decorate your tank."
+    private var tankmateRuntimes: [UUID: TankmateRuntime] = [:]
+
+    var tankmateSnapshots: [TankmateRenderSnapshot] {
+        state.tankmates.map { mate in
+            let rt = tankmateRuntimes[mate.id]
+            return TankmateRenderSnapshot(
+                id: mate.id,
+                name: mate.name,
+                hueDegrees: Float(mate.hueDegrees),
+                saturationScale: Float(mate.saturationScale),
+                scale: Float(mate.scale),
+                depthLayer: Float(mate.depthLayer),
+                currentFrameNumber: rt?.currentFrameNumber ?? 1,
+                previousFrameNumber: rt?.previousFrameNumber ?? 1,
+                currentFrameImage: rt?.currentFrameImage,
+                previousFrameImage: rt?.previousFrameImage,
+                lastFrameTimestamp: rt?.lastFrameTimestamp ?? lastFrameTimestamp,
+                offset: rt?.offset ?? .zero
+            )
+        }
+    }
 
     /// Natural video cadence (seconds per REALsync frame). Metal interpolates smoothly at 60 FPS between frames.
     static let baseFrameInterval: TimeInterval = 1.0 / 11.5
@@ -523,6 +655,7 @@ final class MopyFishBrain: ObservableObject {
         if let startClip = graph.clipsByID[33] ?? graph.clipsByID[1] ?? graph.allClips.first {
             enterClip(startClip, atFrame: startClip.frames.first ?? 1)
         }
+        syncTankmateRuntimes()
 
         if startTimers {
             startEngine()
@@ -792,7 +925,7 @@ final class MopyFishBrain: ObservableObject {
 
     // MARK: - Multi-Pet Adoption & Save/Load (Tamagotchi Play Land Roster)
 
-    func adoptNewFish(name: String, personality: FishPersonality) {
+    func adoptNewFish(name: String, personality: FishPersonality, colorPreset: FishColorPreset = .classicCoral) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalName = trimmed.isEmpty ? "MOPy" : trimmed
         syncCurrentIntoRoster()
@@ -801,6 +934,10 @@ final class MopyFishBrain: ObservableObject {
             id: UUID(),
             fishName: finalName,
             personality: personality,
+            fishHueDegrees: colorPreset.hueDegrees,
+            fishSaturation: colorPreset.saturationScale,
+            renderMode: state.renderMode,
+            tankmates: state.tankmates,
             points: max(500, state.points), // Keep your hard-earned aquarium points & decor!
             hunger: personality.startingHunger,
             energy: personality.startingEnergy,
@@ -835,6 +972,7 @@ final class MopyFishBrain: ObservableObject {
         syncCurrentIntoRoster()
         state = target
         flakes.removeAll()
+        syncTankmateRuntimes()
         statusBanner = "Welcome back, \(state.fishName)! (Hour \(state.hoursLived))"
         updateBubbleAudio()
         saveState()
@@ -844,6 +982,181 @@ final class MopyFishBrain: ObservableObject {
         guard id != state.id else { return }
         savedPets.removeAll { $0.id == id }
         saveState()
+    }
+
+    // MARK: - Fish Color Morphs, Tankmates & 4K Render Mode
+
+    func applyColorPreset(_ preset: FishColorPreset) {
+        state.fishHueDegrees = preset.hueDegrees
+        state.fishSaturation = preset.saturationScale
+        statusBanner = "\(state.fishName) shimmered into \(preset.rawValue)!"
+        saveState()
+    }
+
+    func setFishColor(hueDegrees: Double, saturation: Double) {
+        state.fishHueDegrees = hueDegrees.truncatingRemainder(dividingBy: 360.0)
+        if state.fishHueDegrees < 0 { state.fishHueDegrees += 360.0 }
+        state.fishSaturation = max(0.05, min(1.5, saturation))
+        saveState()
+    }
+
+    func setRenderMode(_ mode: FishRenderMode) {
+        state.renderMode = mode
+        statusBanner = mode == .blender3D4K
+            ? "Switched to Live 4K 3D Blender Fish mode!"
+            : "Switched to 4K Metal Super-Resolution Photo Fish mode!"
+        saveState()
+    }
+
+    func toggleRenderMode() {
+        setRenderMode(state.renderMode == .classic4KMetal ? .blender3D4K : .classic4KMetal)
+    }
+
+    @discardableResult
+    func addTankmate(name: String, preset: FishColorPreset, scale: Double = 0.72) -> TankmateFish? {
+        guard state.tankmates.count < 5 else {
+            statusBanner = "Your aquarium already has a full school of 6 fish!"
+            return nil
+        }
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalName = cleanName.isEmpty ? "\(preset.rawValue.components(separatedBy: " ").first ?? "Buddy") \(state.tankmates.count + 1)" : cleanName
+        let depth: Double = state.tankmates.count % 2 == 0 ? -0.55 : 0.45
+        let mate = TankmateFish(
+            name: finalName,
+            hueDegrees: preset.hueDegrees,
+            saturationScale: preset.saturationScale,
+            scale: max(0.50, min(0.95, scale)),
+            depthLayer: depth
+        )
+        state.tankmates.append(mate)
+        syncTankmateRuntimes()
+        spawnHearts(count: 4)
+        statusBanner = "\(finalName) (\(preset.rawValue)) joined \(state.fishName)'s tank!"
+        saveState()
+        return mate
+    }
+
+    func updateTankmateColor(id: UUID, hueDegrees: Double, saturation: Double) {
+        guard let idx = state.tankmates.firstIndex(where: { $0.id == id }) else { return }
+        state.tankmates[idx].hueDegrees = hueDegrees
+        state.tankmates[idx].saturationScale = max(0.05, min(1.5, saturation))
+        saveState()
+    }
+
+    func removeTankmate(id: UUID) {
+        guard let idx = state.tankmates.firstIndex(where: { $0.id == id }) else { return }
+        let removed = state.tankmates.remove(at: idx)
+        tankmateRuntimes.removeValue(forKey: id)
+        statusBanner = "\(removed.name) swam off to another reef."
+        saveState()
+    }
+
+    private func syncTankmateRuntimes() {
+        let activeIDs = Set(state.tankmates.map(\.id))
+        tankmateRuntimes = tankmateRuntimes.filter { activeIDs.contains($0.key) }
+
+        let starterClips = [1, 3, 12, 14, 27].compactMap { graph.clipsByID[$0] }
+        let fallbackClip = graph.clipsByID[1] ?? graph.allClips.first
+
+        for (i, mate) in state.tankmates.enumerated() where tankmateRuntimes[mate.id] == nil {
+            let clip = starterClips.isEmpty ? fallbackClip : starterClips[i % starterClips.count]
+            let frameNum = clip?.frames.first ?? 1
+            let img = loadFrameImage(number: frameNum)
+            let sideSign: CGFloat = (i % 2 == 0) ? -1.0 : 1.0
+            let initOffset = CGSize(
+                width: sideSign * CGFloat(95 + (i % 3) * 32),
+                height: CGFloat(-45 + (i % 3) * 42)
+            )
+            tankmateRuntimes[mate.id] = TankmateRuntime(
+                clip: clip,
+                frameCursor: 0,
+                loopRemaining: Int.random(in: 1...3),
+                currentFrameNumber: frameNum,
+                previousFrameNumber: frameNum,
+                currentFrameImage: img,
+                previousFrameImage: img,
+                lastFrameTimestamp: CACurrentMediaTime(),
+                offset: initOffset,
+                targetOffset: initOffset,
+                swimPhase: Double(i + 1) * 1.9
+            )
+        }
+    }
+
+    private func stepTankmates(t: CFTimeInterval) {
+        guard !state.tankmates.isEmpty else { return }
+        syncTankmateRuntimes()
+
+        for (i, mate) in state.tankmates.enumerated() {
+            guard var rt = tankmateRuntimes[mate.id] else { continue }
+
+            let normX = 0.5 + rt.offset.width / 460.0
+            let normY = 0.5 + rt.offset.height / 360.0
+
+            // Chase food flakes alongside MOPy!
+            var easing: CGFloat = 0.032
+            if state.isSleeping {
+                rt.targetOffset = CGSize(
+                    width: CGFloat(sin(t * 0.16 + rt.swimPhase) * 30.0 + (i % 2 == 0 ? -95.0 : 95.0)),
+                    height: CGFloat(42.0 + cos(t * 0.20 + rt.swimPhase) * 8.0)
+                )
+                easing = 0.02
+            } else if !flakes.isEmpty {
+                let targetFlake = flakes[i % flakes.count]
+                let tx = max(-175.0, min(175.0, (targetFlake.x - 0.5) * 440.0))
+                let ty = max(-130.0, min(110.0, (targetFlake.y - 0.48) * 340.0))
+                rt.targetOffset = CGSize(width: tx, height: ty)
+                easing = 0.065
+
+                // Tankmates can nibble flakes too!
+                if let biteIdx = flakes.firstIndex(where: { hypot($0.x - normX, $0.y - normY) < 0.115 }) {
+                    let eaten = flakes.remove(at: biteIdx)
+                    state.points += eaten.isHeartFood ? 15 : 8
+                    hearts.append(FloatingHeart(x: eaten.x, y: eaten.y, opacity: 0.85))
+                }
+            } else {
+                let baseX: Double = (i % 2 == 0 ? -105.0 : 105.0)
+                let baseY: Double = Double(-35 + (i % 3) * 35)
+                rt.targetOffset = CGSize(
+                    width: CGFloat(baseX + sin(t * (0.28 + Double(i) * 0.05) + rt.swimPhase) * 58.0),
+                    height: CGFloat(baseY + cos(t * (0.24 + Double(i) * 0.04) + rt.swimPhase) * 34.0)
+                )
+            }
+
+            rt.offset.width += (rt.targetOffset.width - rt.offset.width) * easing
+            rt.offset.height += (rt.targetOffset.height - rt.offset.height) * easing
+
+            // Advance companion fish's REALsync animation seamlessly
+            if let clip = rt.clip, !clip.frames.isEmpty {
+                let frameNum = clip.frames[rt.frameCursor]
+                if frameNum != rt.currentFrameNumber {
+                    rt.previousFrameNumber = rt.currentFrameNumber
+                    rt.previousFrameImage = rt.currentFrameImage
+                    rt.currentFrameNumber = frameNum
+                    rt.currentFrameImage = loadFrameImage(number: frameNum)
+                    rt.lastFrameTimestamp = CACurrentMediaTime()
+                }
+                let exitMatches = clip.links.filter { $0.exitFrame == frameNum }
+                if rt.loopRemaining <= 1, let pick = exitMatches.randomElement(),
+                   let nextClip = graph.clipsByID[pick.targetClipID] {
+                    rt.clip = nextClip
+                    rt.loopRemaining = Int.random(in: 1...3)
+                    if let idx = nextClip.frames.firstIndex(of: pick.entryFrame) {
+                        rt.frameCursor = (pick.entryFrame == frameNum && idx + 1 < nextClip.frames.count) ? idx + 1 : idx
+                    } else {
+                        rt.frameCursor = 0
+                    }
+                } else {
+                    rt.frameCursor += 1
+                    if rt.frameCursor >= clip.frames.count {
+                        if rt.loopRemaining > 1 { rt.loopRemaining -= 1 }
+                        rt.frameCursor = (clip.frames.count > 1 && clip.frames.first == clip.frames.last) ? 1 : 0
+                    }
+                }
+            }
+
+            tankmateRuntimes[mate.id] = rt
+        }
     }
 
     // MARK: - Tank Interaction, Temperature & Settings
@@ -1083,6 +1396,9 @@ final class MopyFishBrain: ObservableObject {
 
         fishOffset.width += (swimTargetOffset.width - fishOffset.width) * easing
         fishOffset.height += (swimTargetOffset.height - fishOffset.height) * easing
+
+        // Advance all companion tankmates in the same aquarium!
+        stepTankmates(t: t)
 
         guard let clip = currentClip, !clip.frames.isEmpty else { return }
 

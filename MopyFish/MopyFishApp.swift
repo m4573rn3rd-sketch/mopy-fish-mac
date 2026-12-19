@@ -19,9 +19,9 @@ struct MopyFishApp: App {
     var body: some Scene {
         WindowGroup("MOPy Fish") {
             AquariumView(brain: brain)
-                .frame(minWidth: 720, minHeight: 480)
+                .frame(minWidth: 780, minHeight: 500)
         }
-        .defaultSize(width: 820, height: 580)
+        .defaultSize(width: 880, height: 600)
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("About \(MopyMetadata.appName)") {
@@ -69,10 +69,15 @@ struct MopyFishApp: App {
                 }
                 .keyboardShortcut("b", modifiers: .command)
 
-                Button("Adopt / Switch Pets") {
+                Button("Fish Colors & Tankmates") {
                     NotificationCenter.default.post(name: .mopyOpenPets, object: nil)
                 }
                 .keyboardShortcut("t", modifiers: .command)
+
+                Button("Toggle 4K Photo / 4K 3D Mode") {
+                    brain.toggleRenderMode()
+                }
+                .keyboardShortcut("3", modifiers: .command)
 
                 Divider()
 

@@ -89,8 +89,13 @@ struct AquariumView: View {
 
     private var aquariumCanvas: some View {
         ZStack {
-            // Custom 60 FPS Apple Metal GPU Aquarium Renderer
+            // Custom 60 FPS Apple Metal GPU Aquarium Renderer (water, caustics, props, particles & 4K RCAS Photo Fish)
             MetalAquariumView(brain: brain)
+
+            // Live Native 4K+ 3D Blender Parrot Fish & Tankmates overlay (click-through to Metal ripples!)
+            if brain.state.renderMode == .blender3D4K {
+                Fish3DOverlayView(brain: brain)
+            }
 
             // HUD overlays (Metal GPU badge, Tamagotchi Status Alert, Sleep indicator, and Status Banner)
             VStack {
@@ -115,12 +120,15 @@ struct AquariumView: View {
                             .padding(10)
                     }
                     Spacer()
-                    Label("Metal • \(brain.gpuName)", systemImage: "gpu")
+                    let modeTag = brain.state.renderMode == .blender3D4K ? "4K 3D Blender" : "4K Metal"
+                    let schoolCount = 1 + brain.state.tankmates.count
+                    let schoolTag = schoolCount > 1 ? " • \(schoolCount) Fish" : ""
+                    Label("\(modeTag)\(schoolTag) • \(brain.gpuName)", systemImage: brain.state.renderMode == .blender3D4K ? "cube.transparent.fill" : "gpu")
                         .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(.white.opacity(0.65))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(Color.black.opacity(0.35))
+                        .background(Color.black.opacity(0.40))
                         .clipShape(Capsule())
                         .padding(10)
                 }
@@ -199,7 +207,19 @@ struct AquariumView: View {
 
             Spacer()
 
-            // Aquarium Store & Multi-Pet Roster
+            // One-click 4K Photo / 4K 3D Blender mode toggle
+            Button {
+                brain.toggleRenderMode()
+            } label: {
+                Label(
+                    brain.state.renderMode.shortLabel,
+                    systemImage: brain.state.renderMode == .blender3D4K ? "cube.fill" : "sparkles.tv"
+                )
+            }
+            .tint(brain.state.renderMode == .blender3D4K ? .cyan : .secondary)
+            .help("Toggle between 4K Metal Super-Resolution Photo Fish and Live 4K 3D Blender Fish (⌘3)")
+
+            // Aquarium Store & Multi-Fish Tankmates/Colors
             Button {
                 showStore = true
             } label: {
@@ -211,9 +231,9 @@ struct AquariumView: View {
             Button {
                 showPets = true
             } label: {
-                Label("Pets", systemImage: "fish.fill")
+                Label("Fish & Colors", systemImage: "fish.fill")
             }
-            .help("Adopt a new fish or switch saved pets (⌘T)")
+            .help("Change fish color, add tankmates, adopt or switch pets (⌘T)")
 
             Button {
                 brain.toggleSound()
@@ -324,7 +344,7 @@ private struct AquariumStoreSheet: View {
             }
             .padding(14)
         }
-        .frame(width: 560, height: 520)
+        .frame(width: 610, height: 610)
     }
 }
 
@@ -442,14 +462,17 @@ private struct PetRosterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var newName: String = ""
     @State private var selectedPersonality: FishPersonality = .playful
+    @State private var mateName: String = ""
+    @State private var mateColor: FishColorPreset = .electricBlue
+    @State private var mateSize: Double = 0.72
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("MOPy Play Land — Virtual Pets")
+                    Text("Fish Colors, Tankmates & Play Land")
                         .font(.title3.weight(.semibold))
-                    Text("Adopt a new Parrot Fish personality or switch between saved fish.")
+                    Text("Change \(brain.state.fishName)'s color live, add companion fish to your tank, or adopt new pets.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -461,8 +484,151 @@ private struct PetRosterSheet: View {
             Divider()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    // Live Tamagotchi Status Report for active fish
+                VStack(alignment: .leading, spacing: 16) {
+                    // 1. Live Fish Color & 4K Render Mode Customizer
+                    GroupBox("Customize \(brain.state.fishName)'s Color & 4K Mode") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Picker("4K Render Mode", selection: Binding(
+                                get: { brain.state.renderMode },
+                                set: { brain.setRenderMode($0) }
+                            )) {
+                                ForEach(FishRenderMode.allCases) { mode in
+                                    Text(mode.rawValue).tag(mode)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+
+                            HStack(spacing: 8) {
+                                ForEach(FishColorPreset.allCases) { preset in
+                                    Button {
+                                        brain.applyColorPreset(preset)
+                                    } label: {
+                                        VStack(spacing: 3) {
+                                            Circle()
+                                                .fill(preset.swatch)
+                                                .frame(width: 22, height: 22)
+                                                .overlay(
+                                                    Circle().stroke(
+                                                        abs(brain.state.fishHueDegrees - preset.hueDegrees) < 6
+                                                            && abs(brain.state.fishSaturation - preset.saturationScale) < 0.2
+                                                            ? Color.white : Color.clear,
+                                                        lineWidth: 2
+                                                    )
+                                                )
+                                            Text(preset.rawValue.components(separatedBy: " ").last ?? "")
+                                                .font(.system(size: 9))
+                                                .lineLimit(1)
+                                        }
+                                        .frame(maxWidth: .infinity)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(preset.rawValue)
+                                }
+                            }
+
+                            HStack(spacing: 10) {
+                                Text("Hue")
+                                    .font(.caption)
+                                    .frame(width: 36, alignment: .leading)
+                                Slider(
+                                    value: Binding(
+                                        get: { brain.state.fishHueDegrees },
+                                        set: { brain.setFishColor(hueDegrees: $0, saturation: brain.state.fishSaturation) }
+                                    ),
+                                    in: 0...360
+                                )
+                                Text("\(Int(brain.state.fishHueDegrees))°")
+                                    .font(.caption.monospacedDigit())
+                                    .frame(width: 34, alignment: .trailing)
+                            }
+
+                            HStack(spacing: 10) {
+                                Text("Vivid")
+                                    .font(.caption)
+                                    .frame(width: 36, alignment: .leading)
+                                Slider(
+                                    value: Binding(
+                                        get: { brain.state.fishSaturation },
+                                        set: { brain.setFishColor(hueDegrees: brain.state.fishHueDegrees, saturation: $0) }
+                                    ),
+                                    in: 0.1...1.4
+                                )
+                                Text("\(Int(brain.state.fishSaturation * 100))%")
+                                    .font(.caption.monospacedDigit())
+                                    .frame(width: 34, alignment: .trailing)
+                            }
+                        }
+                        .padding(6)
+                    }
+
+                    // 2. Add Other Fish (Live Tankmates Swimming Together!)
+                    GroupBox("Tankmates Swimming Together (\(brain.state.tankmates.count)/5)") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 8) {
+                                TextField("Buddy Name (e.g. Dory, Goldie)", text: $mateName)
+                                    .textFieldStyle(.roundedBorder)
+
+                                Picker("Color", selection: $mateColor) {
+                                    ForEach(FishColorPreset.allCases) { p in
+                                        Text(p.rawValue).tag(p)
+                                    }
+                                }
+                                .frame(width: 150)
+
+                                Picker("Size", selection: $mateSize) {
+                                    Text("Baby").tag(0.56)
+                                    Text("Medium").tag(0.72)
+                                    Text("Large").tag(0.88)
+                                }
+                                .frame(width: 90)
+
+                                Button("Add Fish") {
+                                    brain.addTankmate(name: mateName, preset: mateColor, scale: mateSize)
+                                    mateName = ""
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(brain.state.tankmates.count >= 5)
+                                .controlSize(.small)
+                            }
+
+                            if brain.state.tankmates.isEmpty {
+                                Text("No tankmates yet — add colorful companion fish to swim and chase food with \(brain.state.fishName)!")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                ForEach(brain.state.tankmates) { mate in
+                                    HStack(spacing: 10) {
+                                        Circle()
+                                            .fill(Color(hue: fmod(0.05 + mate.hueDegrees / 360.0, 1.0), saturation: min(1.0, mate.saturationScale * 0.85), brightness: 0.95))
+                                            .frame(width: 14, height: 14)
+                                        Text(mate.name)
+                                            .font(.subheadline.weight(.medium))
+                                        Text("Size \(Int(mate.scale * 100))% • Hue \(Int(mate.hueDegrees))°")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                        Button("Next Color") {
+                                            let nextHue = (mate.hueDegrees + 55.0).truncatingRemainder(dividingBy: 360.0)
+                                            brain.updateTankmateColor(id: mate.id, hueDegrees: nextHue, saturation: 1.1)
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.mini)
+
+                                        Button(role: .destructive) {
+                                            brain.removeTankmate(id: mate.id)
+                                        } label: {
+                                            Image(systemName: "trash")
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.mini)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(6)
+                    }
+
+                    // 3. Live Tamagotchi Status Report for active fish
                     GroupBox("Status Report — \(brain.state.fishName) (\(brain.state.personality.rawValue))") {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 16) {
@@ -571,7 +737,7 @@ private struct PetRosterSheet: View {
                 .padding(16)
             }
         }
-        .frame(width: 560, height: 520)
+        .frame(width: 610, height: 610)
     }
 }
 
@@ -605,6 +771,15 @@ private struct FishSettingsSheet: View {
 
             Form {
                 TextField("Fish Name:", text: $brain.state.fishName)
+
+                Picker("4K Render Mode", selection: Binding(
+                    get: { brain.state.renderMode },
+                    set: { brain.setRenderMode($0) }
+                )) {
+                    ForEach(FishRenderMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
 
                 Toggle("Unlock All Tank Accessories", isOn: Binding(
                     get: { brain.state.unlockAllAccessories },

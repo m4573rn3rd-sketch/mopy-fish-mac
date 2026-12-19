@@ -32,6 +32,7 @@ struct SpriteUniformsGPU {
     var frameBlend: Float
     var waveAmount: Float
     var tintColor: SIMD4<Float>
+    var colorParams: SIMD4<Float>
 }
 
 struct ParticleInstanceGPU {
@@ -251,6 +252,10 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
                 isDead: brain.state.health <= 0.01,
                 isSleeping: brain.state.isSleeping,
                 cleanliness: Float(brain.state.cleanliness),
+                fishHueDegrees: Float(brain.state.fishHueDegrees),
+                fishSaturation: Float(brain.state.fishSaturation),
+                renderMode: brain.state.renderMode,
+                tankmates: brain.tankmateSnapshots,
                 mood: brain.mood,
                 tempF: brain.state.temperatureF,
                 hasPlant: brain.hasPlant,
@@ -371,20 +376,85 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
             )
         }
 
-        if let fishImg = snapshot.frameImage,
-           let currTex = loadCachedTexture(key: "frame_\(snapshot.frameNumber)", imageProvider: { fishImg }) {
-            let prevTex = (snapshot.prevFrameImage.flatMap { img in
-                loadCachedTexture(key: "frame_\(snapshot.prevFrameNumber)", imageProvider: { img })
-            }) ?? currTex
+        if snapshot.renderMode == .classic4KMetal {
+            let drawFishPass: (
+                _ currImg: NSImage?,
+                _ prevImg: NSImage?,
+                _ currNum: Int,
+                _ prevNum: Int,
+                _ ts: CFTimeInterval,
+                _ offset: CGSize,
+                _ scaleMul: Float,
+                _ hueDeg: Float,
+                _ satScale: Float,
+                _ isFlippedX: Bool,
+                _ isFlippedY: Bool,
+                _ tint: SIMD4<Float>,
+                _ opacity: Float
+            ) -> Void = { currImg, prevImg, currNum, prevNum, ts, offset, scaleMul, hueDeg, satScale, isFlippedX, isFlippedY, tint, opacity in
+                guard let currImg,
+                      let currTex = self.loadCachedTexture(key: "frame_\(currNum)", imageProvider: { currImg }) else {
+                    return
+                }
+                let prevTex = (prevImg.flatMap { img in
+                    self.loadCachedTexture(key: "frame_\(prevNum)", imageProvider: { img })
+                }) ?? currTex
 
-            let baseSize: Float = 0.66
-            let texAspect = Float(currTex.width) / max(1, Float(currTex.height))
-            let h = aspect >= 1.0 ? baseSize : baseSize * aspect
-            let w = h * texAspect / aspect
+                let baseSize: Float = 0.66 * scaleMul
+                let texAspect = Float(currTex.width) / max(1, Float(currTex.height))
+                let h = aspect >= 1.0 ? baseSize : baseSize * aspect
+                let w = h * texAspect / aspect
 
-            let cx = 0.5 + Float(snapshot.fishOffset.width) / max(320.0, Float(view.bounds.width))
-            let cy = 0.5 + Float(snapshot.fishOffset.height) / max(240.0, Float(view.bounds.height))
+                let cx = 0.5 + Float(offset.width) / max(320.0, Float(view.bounds.width))
+                let cy = 0.5 + Float(offset.height) / max(240.0, Float(view.bounds.height))
 
+                let frameDuration = (snapshot.mood == .sluggish || snapshot.isSleeping)
+                    ? MopyFishBrain.baseFrameInterval * 2.0
+                    : MopyFishBrain.baseFrameInterval
+                let blend = Float(max(0.0, min(1.0, (now - ts) / frameDuration)))
+                let hueRad = hueDeg * .pi / 180.0
+
+                var u = SpriteUniformsGPU(
+                    center: SIMD2<Float>(cx, cy),
+                    size: SIMD2<Float>(w, h),
+                    flipX: isFlippedX ? -1.0 : 1.0,
+                    flipY: isFlippedY ? -1.0 : 1.0,
+                    keyLow: 0.035,
+                    keyHigh: 0.145,
+                    opacity: opacity,
+                    causticsAmount: causticsAmt * (1.0 - self.currentNightAmount * 0.55),
+                    time: elapsed,
+                    rippleAge: rippleAge,
+                    rippleCenter: self.rippleCenter,
+                    frameBlend: blend,
+                    waveAmount: isFlippedY ? 0.0 : (snapshot.isSleeping ? 0.35 : 1.0),
+                    tintColor: tint,
+                    colorParams: SIMD4<Float>(hueRad, satScale, 0.72, 0.32)
+                )
+                enc.setRenderPipelineState(self.pipelines.fishBlendPipeline)
+                enc.setVertexBytes(&u, length: MemoryLayout<SpriteUniformsGPU>.stride, index: 0)
+                enc.setFragmentBytes(&u, length: MemoryLayout<SpriteUniformsGPU>.stride, index: 0)
+                enc.setFragmentTexture(prevTex, index: 0)
+                enc.setFragmentTexture(currTex, index: 1)
+                enc.setFragmentSamplerState(self.pipelines.linearSampler, index: 0)
+                enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+                enc.setRenderPipelineState(self.pipelines.spritePipeline)
+            }
+
+            let sleepTint = snapshot.isSleeping ? SIMD4<Float>(0.55, 0.68, 0.96, 0.42) : SIMD4<Float>(1.0, 1.0, 1.0, 0.0)
+
+            // Background tankmates
+            for mate in snapshot.tankmates where mate.depthLayer < 0 {
+                drawFishPass(
+                    mate.currentFrameImage, mate.previousFrameImage,
+                    mate.currentFrameNumber, mate.previousFrameNumber,
+                    mate.lastFrameTimestamp, mate.offset,
+                    mate.scale, mate.hueDegrees, mate.saturationScale,
+                    false, false, sleepTint, 0.94
+                )
+            }
+
+            // Main Hero Fish (MOPy)
             let tint: SIMD4<Float>
             switch snapshot.mood {
             case .sleeping:
@@ -399,35 +469,24 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
                 tint = SIMD4<Float>(1.0, 1.0, 1.0, 0.0)
             }
 
-            let frameDuration = (snapshot.mood == .sluggish || snapshot.isSleeping)
-                ? MopyFishBrain.baseFrameInterval * 2.0
-                : MopyFishBrain.baseFrameInterval
-            let blend = Float(max(0.0, min(1.0, (now - snapshot.frameTimestamp) / frameDuration)))
-
-            var u = SpriteUniformsGPU(
-                center: SIMD2<Float>(cx, cy),
-                size: SIMD2<Float>(w, h),
-                flipX: snapshot.flippedX ? -1.0 : 1.0,
-                flipY: snapshot.isDead ? -1.0 : 1.0,
-                keyLow: 0.035,
-                keyHigh: 0.145,
-                opacity: 1.0,
-                causticsAmount: causticsAmt * (1.0 - currentNightAmount * 0.55),
-                time: elapsed,
-                rippleAge: rippleAge,
-                rippleCenter: rippleCenter,
-                frameBlend: blend,
-                waveAmount: snapshot.isDead ? 0.0 : (snapshot.isSleeping ? 0.35 : 1.0),
-                tintColor: tint
+            drawFishPass(
+                snapshot.frameImage, snapshot.prevFrameImage,
+                snapshot.frameNumber, snapshot.prevFrameNumber,
+                snapshot.frameTimestamp, snapshot.fishOffset,
+                1.0, snapshot.fishHueDegrees, snapshot.fishSaturation,
+                snapshot.flippedX, snapshot.isDead, tint, 1.0
             )
-            enc.setRenderPipelineState(pipelines.fishBlendPipeline)
-            enc.setVertexBytes(&u, length: MemoryLayout<SpriteUniformsGPU>.stride, index: 0)
-            enc.setFragmentBytes(&u, length: MemoryLayout<SpriteUniformsGPU>.stride, index: 0)
-            enc.setFragmentTexture(prevTex, index: 0)
-            enc.setFragmentTexture(currTex, index: 1)
-            enc.setFragmentSamplerState(pipelines.linearSampler, index: 0)
-            enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
-            enc.setRenderPipelineState(pipelines.spritePipeline)
+
+            // Foreground tankmates
+            for mate in snapshot.tankmates where mate.depthLayer >= 0 {
+                drawFishPass(
+                    mate.currentFrameImage, mate.previousFrameImage,
+                    mate.currentFrameNumber, mate.previousFrameNumber,
+                    mate.lastFrameTimestamp, mate.offset,
+                    mate.scale, mate.hueDegrees, mate.saturationScale,
+                    false, false, sleepTint, 0.98
+                )
+            }
         }
 
         if snapshot.hasThermometer,
@@ -550,7 +609,8 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
             rippleCenter: rippleCenter,
             frameBlend: 1.0,
             waveAmount: 0.0,
-            tintColor: tint
+            tintColor: tint,
+            colorParams: SIMD4<Float>(0, 1, 0, 0)
         )
         enc.setVertexBytes(&u, length: MemoryLayout<SpriteUniformsGPU>.stride, index: 0)
         enc.setFragmentBytes(&u, length: MemoryLayout<SpriteUniformsGPU>.stride, index: 0)

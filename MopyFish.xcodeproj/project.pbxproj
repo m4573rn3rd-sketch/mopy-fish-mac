@@ -12,10 +12,12 @@
 		M10000030000000000000001 /* MopyFishBrain.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000030000000000000001 /* MopyFishBrain.swift */; };
 		M10000040000000000000001 /* AquariumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000040000000000000001 /* AquariumView.swift */; };
 		M10000050000000000000001 /* MetalAquariumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000060000000000000001 /* MetalAquariumView.swift */; };
+		M10000070000000000000001 /* Fish3DOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000070000000000000001 /* Fish3DOverlayView.swift */; };
 		M10000100000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = M20000100000000000000001 /* Assets.xcassets */; };
 		M10000160000000000000001 /* AquariumShaders.metal in Resources */ = {isa = PBXBuildFile; fileRef = M20000160000000000000001 /* AquariumShaders.metal */; };
 		M10000110000000000000001 /* frames in Resources */ = {isa = PBXBuildFile; fileRef = M20000110000000000000001 /* frames */; };
 		M10000120000000000000001 /* sprites in Resources */ = {isa = PBXBuildFile; fileRef = M20000120000000000000001 /* sprites */; };
+		M10000170000000000000001 /* models in Resources */ = {isa = PBXBuildFile; fileRef = M20000170000000000000001 /* models */; };
 		M10000130000000000000001 /* mopyfish.dat in Resources */ = {isa = PBXBuildFile; fileRef = M20000130000000000000001 /* mopyfish.dat */; };
 		M10000140000000000000001 /* bubbles.wav in Resources */ = {isa = PBXBuildFile; fileRef = M20000140000000000000001 /* bubbles.wav */; };
 		M10000150000000000000001 /* manual_en.txt in Resources */ = {isa = PBXBuildFile; fileRef = M20000150000000000000001 /* manual_en.txt */; };
@@ -23,6 +25,7 @@
 		T10000020000000000000001 /* MopyDataParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000020000000000000001 /* MopyDataParser.swift */; };
 		T10000030000000000000001 /* MopyFishBrain.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000030000000000000001 /* MopyFishBrain.swift */; };
 		T10000050000000000000001 /* MetalAquariumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000060000000000000001 /* MetalAquariumView.swift */; };
+		T10000070000000000000001 /* Fish3DOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000070000000000000001 /* Fish3DOverlayView.swift */; };
 		T10000040000000000000001 /* MopyFishTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = T20000010000000000000001 /* MopyFishTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -33,11 +36,13 @@
 		M20000030000000000000001 /* MopyFishBrain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MopyFishBrain.swift; sourceTree = "<group>"; };
 		M20000040000000000000001 /* AquariumView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquariumView.swift; sourceTree = "<group>"; };
 		M20000060000000000000001 /* MetalAquariumView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalAquariumView.swift; sourceTree = "<group>"; };
+		M20000070000000000000001 /* Fish3DOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fish3DOverlayView.swift; sourceTree = "<group>"; };
 		M20000160000000000000001 /* AquariumShaders.metal */ = {isa = PBXFileReference; lastKnownFileType = text; path = AquariumShaders.metal; sourceTree = "<group>"; };
 		M20000050000000000000001 /* MopyFish.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MopyFish.entitlements; sourceTree = "<group>"; };
 		M20000100000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		M20000110000000000000001 /* frames */ = {isa = PBXFileReference; lastKnownFileType = folder; path = frames; sourceTree = "<group>"; };
 		M20000120000000000000001 /* sprites */ = {isa = PBXFileReference; lastKnownFileType = folder; path = sprites; sourceTree = "<group>"; };
+		M20000170000000000000001 /* models */ = {isa = PBXFileReference; lastKnownFileType = folder; path = models; sourceTree = "<group>"; };
 		M20000130000000000000001 /* mopyfish.dat */ = {isa = PBXFileReference; lastKnownFileType = text; path = mopyfish.dat; sourceTree = "<group>"; };
 		M20000140000000000000001 /* bubbles.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = bubbles.wav; sourceTree = "<group>"; };
 		M20000150000000000000001 /* manual_en.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = manual_en.txt; sourceTree = "<group>"; };
@@ -82,6 +87,7 @@
 				M20000030000000000000001 /* MopyFishBrain.swift */,
 				M20000040000000000000001 /* AquariumView.swift */,
 				M20000060000000000000001 /* MetalAquariumView.swift */,
+				M20000070000000000000001 /* Fish3DOverlayView.swift */,
 				M20000160000000000000001 /* AquariumShaders.metal */,
 				M20000100000000000000001 /* Assets.xcassets */,
 				M50000040000000000000001 /* Resources */,
@@ -95,6 +101,7 @@
 			children = (
 				M20000110000000000000001 /* frames */,
 				M20000120000000000000001 /* sprites */,
+				M20000170000000000000001 /* models */,
 				M20000130000000000000001 /* mopyfish.dat */,
 				M20000140000000000000001 /* bubbles.wav */,
 				M20000150000000000000001 /* manual_en.txt */,
@@ -201,6 +208,7 @@
 				M10000160000000000000001 /* AquariumShaders.metal in Resources */,
 				M10000110000000000000001 /* frames in Resources */,
 				M10000120000000000000001 /* sprites in Resources */,
+				M10000170000000000000001 /* models in Resources */,
 				M10000130000000000000001 /* mopyfish.dat in Resources */,
 				M10000140000000000000001 /* bubbles.wav in Resources */,
 				M10000150000000000000001 /* manual_en.txt in Resources */,
@@ -219,6 +227,7 @@
 				M10000030000000000000001 /* MopyFishBrain.swift in Sources */,
 				M10000040000000000000001 /* AquariumView.swift in Sources */,
 				M10000050000000000000001 /* MetalAquariumView.swift in Sources */,
+				M10000070000000000000001 /* Fish3DOverlayView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -229,6 +238,7 @@
 				T10000020000000000000001 /* MopyDataParser.swift in Sources */,
 				T10000030000000000000001 /* MopyFishBrain.swift in Sources */,
 				T10000050000000000000001 /* MetalAquariumView.swift in Sources */,
+				T10000070000000000000001 /* Fish3DOverlayView.swift in Sources */,
 				T10000040000000000000001 /* MopyFishTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

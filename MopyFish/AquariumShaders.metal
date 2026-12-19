@@ -28,6 +28,7 @@ struct SpriteUniforms {
     float frameBlend;      // 0..1 smooth temporal cross-fade between prevTex and currTex
     float waveAmount;      // subtle underwater breathing/fin undulation
     float4 tintColor;      // rgb tint + a mix strength
+    float4 colorParams;    // x=hueShiftRad, y=satScale, z=rcasSharpness, w=rimShimmer
 };
 
 struct ParticleInstance {
@@ -246,7 +247,40 @@ fragment float4 aquariumSpriteFragment(SpriteOut in [[stage_in]],
     return float4(rgb, alpha);
 }
 
-// Dual-frame 60 FPS GPU temporal cross-fade shader for ultra-smooth lifelike Parrot Fish motion
+// 5-tap Contrast-Adaptive Sharpening (RCAS) for crisp 4K/Retina edges without haloing
+static float4 sampleRCAS(texture2d<float> tex, sampler samp, float2 uv, float sharpness) {
+    float4 c = tex.sample(samp, uv);
+    if (sharpness <= 0.001) { return c; }
+    float2 texel = float2(1.0 / max(1.0, float(tex.get_width())),
+                          1.0 / max(1.0, float(tex.get_height())));
+    float3 n = tex.sample(samp, uv + float2(0.0, -texel.y)).rgb;
+    float3 s = tex.sample(samp, uv + float2(0.0,  texel.y)).rgb;
+    float3 w = tex.sample(samp, uv + float2(-texel.x, 0.0)).rgb;
+    float3 e = tex.sample(samp, uv + float2( texel.x, 0.0)).rgb;
+
+    float3 minRGB = min(c.rgb, min(min(n, s), min(w, e)));
+    float3 maxRGB = max(c.rgb, max(max(n, s), max(w, e)));
+    // Adaptive weight prevents over-sharpening high-contrast boundaries or dark background noise
+    float3 amp = clamp(min(minRGB, 1.0 - maxRGB) / max(maxRGB, float3(0.001)), 0.0, 1.0);
+    float3 wgt = -sharpness * sqrt(amp) * 0.22;
+    float3 sharp = (c.rgb + (n + s + w + e) * wgt) / max(float3(0.001), 1.0 + 4.0 * wgt);
+    return float4(clamp(sharp, 0.0, 1.0), c.a);
+}
+
+// Photorealistic Rodrigues hue rotation + saturation boost (preserves highlights, pupils & 3D shading!)
+static float3 applyHueSat(float3 rgb, float hueRad, float satScale) {
+    float luma = dot(rgb, float3(0.299, 0.587, 0.114));
+    float3 col = mix(float3(luma), rgb, satScale);
+    if (abs(hueRad) > 0.001) {
+        constexpr float3 k = float3(0.57735027, 0.57735027, 0.57735027);
+        float cosA = cos(hueRad);
+        float sinA = sin(hueRad);
+        col = col * cosA + cross(k, col) * sinA + k * dot(k, col) * (1.0 - cosA);
+    }
+    return clamp(col, 0.0, 1.0);
+}
+
+// Dual-frame 60 FPS GPU temporal cross-fade + 4K RCAS super-resolution + live color morph shader
 fragment float4 fishBlendFragment(SpriteOut in [[stage_in]],
                                   constant SpriteUniforms &s [[buffer(0)]],
                                   texture2d<float> prevTex [[texture(0)]],
@@ -264,8 +298,9 @@ fragment float4 fishBlendFragment(SpriteOut in [[stage_in]],
 
     float2 sampleUV = clamp(in.uv + disp * 1.4 + sway, float2(0.001), float2(0.999));
 
-    float4 c0 = prevTex.sample(samp, sampleUV);
-    float4 c1 = currTex.sample(samp, sampleUV);
+    float sharpness = s.colorParams.z;
+    float4 c0 = sampleRCAS(prevTex, samp, sampleUV, sharpness);
+    float4 c1 = sampleRCAS(currTex, samp, sampleUV, sharpness);
 
     float max0 = max(c0.r, max(c0.g, c0.b));
     float max1 = max(c1.r, max(c1.g, c1.b));
@@ -282,13 +317,19 @@ fragment float4 fishBlendFragment(SpriteOut in [[stage_in]],
     float3 premul = mix(c0.rgb * a0, c1.rgb * a1, t);
     float3 rgb = premul / max(0.004, mix(a0, a1, t));
 
-    float luma = dot(rgb, float3(0.299, 0.587, 0.114));
-    rgb = mix(float3(luma), rgb, 1.14);
+    // Apply live Fish Color Morph (hue rotation + saturation) & Retina vibrance
+    float hueRad = s.colorParams.x;
+    float satScale = max(0.05, s.colorParams.y) * 1.14;
+    rgb = applyHueSat(rgb, hueRad, satScale);
 
+    // Subtle underwater wet-scale caustic shimmer + Fresnel rim sheen for 4K depth
     if (s.causticsAmount > 0.001) {
         float maxCh = max(rgb.r, max(rgb.g, rgb.b));
         float caust = causticPattern(in.screenUV * 1.25 + float2(s.time * 0.018, 0.0), s.time * 0.9);
         rgb += float3(0.18, 0.55, 0.68) * caust * s.causticsAmount * smoothstep(0.15, 0.75, maxCh);
+        // Gentle aqua rim sheen near outer silhouette
+        float rim = smoothstep(0.25, 0.92, alpha) * (1.0 - smoothstep(0.90, 1.0, alpha));
+        rgb += float3(0.16, 0.52, 0.66) * rim * s.colorParams.w;
     }
 
     if (s.tintColor.a > 0.001) {
