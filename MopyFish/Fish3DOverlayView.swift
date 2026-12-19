@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import CoreImage
 import SceneKit
 import SwiftUI
 
@@ -38,6 +39,9 @@ struct Fish3DRenderSnapshot: Sendable {
 final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
     private let scene = SCNScene()
     private let prototypeNode: SCNNode?
+    private let baseBodyCIImage: CIImage?
+    private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+    private let shiftedTextureCache = NSCache<NSString, CGImage>()
     private let keyLightNode = SCNNode()
     private let rimLightNode = SCNNode()
 
@@ -53,7 +57,8 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         let tailNode: SCNNode?
         let pecLNode: SCNNode?
         let pecRNode: SCNNode?
-        let colorableMaterials: [SCNMaterial]
+        let bodyMaterials: [SCNMaterial]
+        let finMaterials: [SCNMaterial]
         var smoothPos = SIMD3<Float>(0, 0, 0)
         var smoothYaw: Float = -0.22
         var smoothPitch: Float = 0.0
@@ -61,53 +66,34 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         var lastSat: Float = -999
         let phase: Double
 
-        init(root: SCNNode, bodySpin: SCNNode, colorableMaterials: [SCNMaterial], phase: Double) {
+        init(
+            root: SCNNode,
+            bodySpin: SCNNode,
+            bodyMaterials: [SCNMaterial],
+            finMaterials: [SCNMaterial],
+            phase: Double
+        ) {
             self.rootNode = root
             self.bodySpinNode = bodySpin
             self.tailNode = bodySpin.childNode(withName: "TailFin", recursively: true)
             self.pecLNode = bodySpin.childNode(withName: "PectoralFinL", recursively: true)
             self.pecRNode = bodySpin.childNode(withName: "PectoralFinR", recursively: true)
-            self.colorableMaterials = colorableMaterials
+            self.bodyMaterials = bodyMaterials
+            self.finMaterials = finMaterials
             self.phase = phase
-        }
-
-        func applyColor(hueDegrees: Float, saturation: Float) {
-            guard abs(hueDegrees - lastHue) > 0.25 || abs(saturation - lastSat) > 0.01 else { return }
-            lastHue = hueDegrees
-            lastSat = saturation
-            let hueRad = hueDegrees * .pi / 180.0
-            for mat in colorableMaterials {
-                mat.setValue(NSNumber(value: hueRad), forKey: "mopyHueRad")
-                mat.setValue(NSNumber(value: max(0.05, saturation)), forKey: "mopySatScale")
-            }
         }
     }
 
     private var heroFish: Fish3DInstance?
     private var tankmateNodes: [UUID: Fish3DInstance] = [:]
 
-    /// SceneKit fragment shader modifier (standard SceneKit GLSL/Metal syntax) for live HSV hue & saturation morphing.
-    private static let hsvShaderModifier = """
-    #pragma arguments
-    float mopyHueRad;
-    float mopySatScale;
-    #pragma body
-    vec3 _c = _output.color.rgb;
-    float _luma = dot(_c, vec3(0.299, 0.587, 0.114));
-    _c = mix(vec3(_luma), _c, mopySatScale);
-    if (abs(mopyHueRad) > 0.001) {
-        vec3 _k = vec3(0.57735027, 0.57735027, 0.57735027);
-        float _ca = cos(mopyHueRad);
-        float _sa = sin(mopyHueRad);
-        _c = _c * _ca + cross(_k, _c) * _sa + _k * dot(_k, _c) * (1.0 - _ca);
-    }
-    _output.color.rgb = clamp(_c, 0.0, 1.0);
-    """
-
     @MainActor
     init(brain: MopyFishBrain, bundle: Bundle = .main) {
         self.observedBrain = brain
-        self.prototypeNode = Self.loadBlenderFishPrototype(in: bundle)
+        self.shiftedTextureCache.countLimit = 24
+        let loaded = Self.loadBlenderFishPrototype(in: bundle)
+        self.prototypeNode = loaded.node
+        self.baseBodyCIImage = loaded.bodyCIImage
         super.init()
         setupScene()
         captureSnapshotFromMainActor(brain: brain)
@@ -186,7 +172,7 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         view.delegate = self
     }
 
-    static func loadBlenderFishPrototype(in bundle: Bundle = .main) -> SCNNode? {
+    static func loadBlenderFishPrototype(in bundle: Bundle = .main) -> (node: SCNNode?, bodyCIImage: CIImage?) {
         let url: URL? =
             bundle.url(forResource: "mopy_parrot_4k", withExtension: "usdz", subdirectory: "models")
             ?? bundle.url(forResource: "mopy_parrot_4k", withExtension: "usdz")
@@ -197,14 +183,42 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         guard let modelURL = url,
               FileManager.default.fileExists(atPath: modelURL.path),
               let loaded = try? SCNScene(url: modelURL, options: nil) else {
-            return nil
+            return (nil, nil)
+        }
+
+        // Extract base scale texture from the USDZ archive so CoreImage can hue-morph it cleanly at 0 shader-error risk
+        var bodyCI: CIImage? = nil
+        loaded.rootNode.enumerateHierarchy { node, _ in
+            guard bodyCI == nil, let mats = node.geometry?.materials else { return }
+            for mat in mats where (mat.name ?? "").lowercased().contains("body") {
+                if let img = mat.diffuse.contents as? NSImage,
+                   let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                    bodyCI = CIImage(cgImage: cg)
+                } else if let texURL = mat.diffuse.contents as? URL {
+                    // Handle USDZ sub-file query (?offset=...&size=...) by reading slice directly!
+                    if let comps = URLComponents(url: texURL, resolvingAgainstBaseURL: false),
+                       let offStr = comps.queryItems?.first(where: { $0.name == "offset" })?.value,
+                       let szStr = comps.queryItems?.first(where: { $0.name == "size" })?.value,
+                       let offset = Int(offStr), let size = Int(szStr),
+                       let fh = try? FileHandle(forReadingFrom: modelURL) {
+                        try? fh.seek(toOffset: UInt64(offset))
+                        if let slice = try? fh.read(upToCount: size),
+                           let ci = CIImage(data: slice) {
+                            bodyCI = ci
+                        }
+                        try? fh.close()
+                    } else if let ci = CIImage(contentsOf: texURL) {
+                        bodyCI = ci
+                    }
+                }
+            }
         }
 
         let container = SCNNode()
         for child in loaded.rootNode.childNodes {
             container.addChildNode(child.clone())
         }
-        return container
+        return (container, bodyCI)
     }
 
     private func setupScene() {
@@ -217,22 +231,22 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         cam.zFar = 50.0
         let camNode = SCNNode()
         camNode.camera = cam
-        camNode.position = SCNVector3(0, 0.05, 6.2)
+        camNode.position = SCNVector3(0, 0.05, 5.8)
         scene.rootNode.addChildNode(camNode)
 
         // Warm sunlit overhead underwater key light
         let keyLight = SCNLight()
         keyLight.type = .directional
-        keyLight.intensity = 1250
+        keyLight.intensity = 1350
         keyLight.color = NSColor(calibratedRed: 0.96, green: 0.98, blue: 1.0, alpha: 1.0)
         keyLightNode.light = keyLight
-        keyLightNode.eulerAngles = SCNVector3(-0.65, 0.35, 0)
+        keyLightNode.eulerAngles = SCNVector3(-0.55, 0.40, 0)
         scene.rootNode.addChildNode(keyLightNode)
 
         // Cool cyan underwater caustic rim light
         let rimLight = SCNLight()
         rimLight.type = .directional
-        rimLight.intensity = 780
+        rimLight.intensity = 750
         rimLight.color = NSColor(calibratedRed: 0.35, green: 0.85, blue: 1.0, alpha: 1.0)
         rimLightNode.light = rimLight
         rimLightNode.eulerAngles = SCNVector3(0.45, -2.55, 0)
@@ -241,14 +255,14 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         // Soft underwater ambient bounce
         let amb = SCNLight()
         amb.type = .ambient
-        amb.intensity = 420
-        amb.color = NSColor(calibratedRed: 0.35, green: 0.58, blue: 0.72, alpha: 1.0)
+        amb.intensity = 500
+        amb.color = NSColor(calibratedRed: 0.45, green: 0.65, blue: 0.78, alpha: 1.0)
         let ambNode = SCNNode()
         ambNode.light = amb
         scene.rootNode.addChildNode(ambNode)
 
         // Spawn hero MOPy 3D fish
-        if let hero = makeFishInstance(scale: 0.86, phase: 0.0) {
+        if let hero = makeFishInstance(scale: 0.88, phase: 0.0) {
             scene.rootNode.addChildNode(hero.rootNode)
             heroFish = hero
         }
@@ -260,30 +274,25 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         let spin = SCNNode()
         let modelCopy = proto.clone()
 
-        // Normalize orientation so fish stands upright (+Y up, +X forward) regardless of USDZ axis conversion
-        let (bmin, bmax) = modelCopy.boundingBox
-        let dx = bmax.x - bmin.x
-        let dy = bmax.y - bmin.y
-        let dz = bmax.z - bmin.z
-        if dz > dy * 1.15 && dx >= dy {
-            modelCopy.eulerAngles = SCNVector3(-CGFloat.pi / 2.0, 0, 0)
-        }
+        // Blender exported Z-up, +X forward -> rotate -90° around X so fish stands upright side-on (+Y up, +X right)
+        modelCopy.eulerAngles = SCNVector3(-CGFloat.pi / 2.0, 0, 0)
 
-        // Deep-copy geometries & materials so each fish in the school has its own live color morph!
-        var colorable: [SCNMaterial] = []
+        var bodyMats: [SCNMaterial] = []
+        var finMats: [SCNMaterial] = []
+
+        // Deep-copy geometries & materials so each fish in the school has independent live PBR colors!
         modelCopy.enumerateHierarchy { node, _ in
             guard let geom = node.geometry else { return }
             let clonedGeom = geom.copy() as! SCNGeometry
-            let nodeName = (node.name ?? "").lowercased()
-            let isEye = nodeName.contains("eye") || nodeName.contains("iris") || nodeName.contains("pupil")
             clonedGeom.materials = geom.materials.map { orig in
                 let m = orig.copy() as! SCNMaterial
-                if !isEye {
-                    m.shaderModifiers = [.fragment: Self.hsvShaderModifier]
-                    m.setValue(NSNumber(value: Float(0.0)), forKey: "mopyHueRad")
-                    m.setValue(NSNumber(value: Float(1.0)), forKey: "mopySatScale")
-                    colorable.append(m)
+                let mName = (m.name ?? "").lowercased()
+                if mName.contains("body") {
+                    bodyMats.append(m)
+                } else if mName.contains("fin") {
+                    finMats.append(m)
                 }
+                // Eyes (ParrotIrisMat / ParrotPupilMat) stay untouched!
                 return m
             }
             node.geometry = clonedGeom
@@ -293,7 +302,67 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         spin.scale = SCNVector3(CGFloat(scale), CGFloat(scale), CGFloat(scale))
         root.addChildNode(spin)
 
-        return Fish3DInstance(root: root, bodySpin: spin, colorableMaterials: colorable, phase: phase)
+        return Fish3DInstance(
+            root: root,
+            bodySpin: spin,
+            bodyMaterials: bodyMats,
+            finMaterials: finMats,
+            phase: phase
+        )
+    }
+
+    private func applyColor(to fish: Fish3DInstance, hueDegrees: Float, saturation: Float) {
+        let qHue = round(hueDegrees / 4.0) * 4.0
+        let qSat = round(max(0.05, min(1.5, saturation)) * 20.0) / 20.0
+        guard abs(qHue - fish.lastHue) > 0.5 || abs(qSat - fish.lastSat) > 0.01 else { return }
+        fish.lastHue = qHue
+        fish.lastSat = qSat
+
+        // 1. Shift PBR fin color smoothly around the HSB wheel from base coral-orange (hue ~ 0.042)
+        var targetHue = (0.042 + Double(qHue) / 360.0).truncatingRemainder(dividingBy: 1.0)
+        if targetHue < 0 { targetHue += 1.0 }
+        let finSat = min(1.0, max(0.05, 0.90 * Double(qSat)))
+        let finColor = NSColor(calibratedHue: targetHue, saturation: finSat, brightness: 0.95, alpha: 0.90)
+        for mat in fish.finMaterials {
+            mat.diffuse.contents = finColor
+        }
+
+        // 2. Shift iridescent diamond-scale body texture using GPU CoreImage (cached per quantized color)
+        if let baseCI = baseBodyCIImage {
+            let key = "\(Int(qHue))_\(Int(qSat * 100))" as NSString
+            let shiftedCG: CGImage?
+            if let cached = shiftedTextureCache.object(forKey: key) {
+                shiftedCG = cached
+            } else {
+                var img = baseCI
+                if abs(qHue) > 0.5, let hueFilter = CIFilter(name: "CIHueAdjust") {
+                    hueFilter.setValue(img, forKey: kCIInputImageKey)
+                    hueFilter.setValue(NSNumber(value: -qHue * .pi / 180.0), forKey: kCIInputAngleKey)
+                    if let out = hueFilter.outputImage { img = out }
+                }
+                if abs(qSat - 1.0) > 0.02, let satFilter = CIFilter(name: "CIColorControls") {
+                    satFilter.setValue(img, forKey: kCIInputImageKey)
+                    satFilter.setValue(NSNumber(value: qSat), forKey: kCIInputSaturationKey)
+                    if let out = satFilter.outputImage { img = out }
+                }
+                if let rendered = ciContext.createCGImage(img, from: baseCI.extent) {
+                    shiftedTextureCache.setObject(rendered, forKey: key)
+                    shiftedCG = rendered
+                } else {
+                    shiftedCG = nil
+                }
+            }
+            if let cg = shiftedCG {
+                for mat in fish.bodyMaterials {
+                    mat.diffuse.contents = cg
+                }
+            }
+        } else {
+            let bodyColor = NSColor(calibratedHue: targetHue, saturation: finSat, brightness: 0.95, alpha: 1.0)
+            for mat in fish.bodyMaterials {
+                mat.diffuse.contents = bodyColor
+            }
+        }
     }
 
     // Runs on SceneKit's background render thread — strictly lock-safe, zero MainActor calls!
@@ -301,18 +370,18 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         let snap = readSnapshot()
 
         // Smooth moonlit lighting during sleep
-        let targetKeyIntensity: CGFloat = snap.isSleeping ? 420 : 1250
+        let targetKeyIntensity: CGFloat = snap.isSleeping ? 420 : 1350
         if let light = keyLightNode.light {
             light.intensity += (targetKeyIntensity - light.intensity) * 0.06
         }
-        let targetRimIntensity: CGFloat = snap.isSleeping ? 950 : 780
+        let targetRimIntensity: CGFloat = snap.isSleeping ? 950 : 750
         if let light = rimLightNode.light {
             light.intensity += (targetRimIntensity - light.intensity) * 0.06
         }
 
         // Update hero MOPy
         if let hero = heroFish {
-            hero.applyColor(hueDegrees: snap.hueDegrees, saturation: snap.saturationScale)
+            applyColor(to: hero, hueDegrees: snap.hueDegrees, saturation: snap.saturationScale)
             animateFish(
                 hero,
                 targetX: snap.offsetX / 92.0,
@@ -344,7 +413,7 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
                 continue
             }
 
-            inst.applyColor(hueDegrees: mate.hueDegrees, saturation: mate.saturationScale)
+            applyColor(to: inst, hueDegrees: mate.hueDegrees, saturation: mate.saturationScale)
             animateFish(
                 inst,
                 targetX: mate.offsetX / 92.0,

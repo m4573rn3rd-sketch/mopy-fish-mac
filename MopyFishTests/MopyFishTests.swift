@@ -326,5 +326,21 @@ final class MopyFishTests: XCTestCase {
             bgDone.fulfill()
         }
         wait(for: [bgDone], timeout: 5.0)
+
+        // Render an offscreen 3D snapshot and confirm zero SceneKit magenta shader-error pixels!
+        let snapImg = offscreenRenderer.snapshot(atTime: 1.016, with: CGSize(width: 120, height: 120), antialiasingMode: .none)
+        let cg = try XCTUnwrap(snapImg.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let rep = NSBitmapImageRep(cgImage: cg)
+        var magentaPixels = 0
+        for y in stride(from: 0, to: rep.pixelsHigh, by: 3) {
+            for x in stride(from: 0, to: rep.pixelsWide, by: 3) {
+                if let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                   c.alphaComponent > 0.5,
+                   c.redComponent > 0.92, c.greenComponent < 0.08, c.blueComponent > 0.92 {
+                    magentaPixels += 1
+                }
+            }
+        }
+        XCTAssertEqual(magentaPixels, 0, "Expected zero SceneKit solid-magenta shader error pixels")
     }
 }
