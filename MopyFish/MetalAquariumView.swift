@@ -12,6 +12,9 @@ struct WaterUniformsGPU {
     var rippleCenter: SIMD2<Float>
     var rippleAge: Float
     var temperatureNorm: Float
+    var nightAmount: Float
+    var cleanliness: Float
+    var _pad: SIMD2<Float> = .zero
 }
 
 struct SpriteUniformsGPU {
@@ -160,6 +163,7 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
     private var lastFrameTime = CACurrentMediaTime()
     private var rippleCenter = SIMD2<Float>(0.5, 0.5)
     private var rippleStartTime: Double = -10.0
+    private var currentNightAmount: Float = 0.0
 
     private struct AmbientBubble {
         var x: Float
@@ -245,11 +249,15 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
                 fishOffset: brain.fishOffset,
                 flippedX: brain.isFlippedHorizontally,
                 isDead: brain.state.health <= 0.01,
+                isSleeping: brain.state.isSleeping,
+                cleanliness: Float(brain.state.cleanliness),
                 mood: brain.mood,
                 tempF: brain.state.temperatureF,
                 hasPlant: brain.hasPlant,
                 hasBubbles: brain.hasBubbles,
                 hasThermometer: brain.hasThermometer,
+                hasShell: brain.hasShell,
+                hasChest: brain.hasChest,
                 bubbleIdx: brain.bubbleFrameIndex,
                 causticsEnabled: brain.state.metalCausticsEnabled,
                 flakes: brain.flakes,
@@ -257,7 +265,11 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
             )
         }
 
-        // 1. Water Backdrop + God Rays + Caustics + Interactive Click Ripple
+        // Smooth day <-> moonlit sleep lighting transition
+        let targetNight: Float = snapshot.isSleeping ? 1.0 : 0.0
+        currentNightAmount += (targetNight - currentNightAmount) * min(1.0, dt * 3.5)
+
+        // 1. Water Backdrop + God Rays + Caustics + Interactive Click Ripple + Sleep Moonlight
         let tempNorm = Float(max(-1.0, min(1.0, (snapshot.tempF - 72.5) / 10.0)))
         var waterU = WaterUniformsGPU(
             resolution: SIMD2<Float>(drawableW, drawableH),
@@ -265,7 +277,9 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
             causticsEnabled: snapshot.causticsEnabled ? 1.0 : 0.0,
             rippleCenter: rippleCenter,
             rippleAge: rippleAge,
-            temperatureNorm: tempNorm
+            temperatureNorm: tempNorm,
+            nightAmount: currentNightAmount,
+            cleanliness: snapshot.cleanliness
         )
         enc.setRenderPipelineState(pipelines.backdropPipeline)
         enc.setFragmentBytes(&waterU, length: MemoryLayout<WaterUniformsGPU>.stride, index: 0)
@@ -317,6 +331,46 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
             )
         }
 
+        if snapshot.hasChest,
+           let chestTex = loadCachedTexture(key: "sprite_CHEST", imageProvider: {
+               MainActor.assumeIsolated { brain.loadSprite(named: "CHEST") }
+           }) {
+            let h: Float = 0.24
+            let w = h * (Float(chestTex.width) / max(1, Float(chestTex.height))) / aspect
+            drawSprite(
+                enc: enc,
+                texture: chestTex,
+                center: SIMD2<Float>(0.53, 0.86),
+                size: SIMD2<Float>(w, h),
+                keyLow: 0.0,
+                keyHigh: 0.0,
+                opacity: 1.0,
+                caustics: causticsAmt * 0.70,
+                time: elapsed,
+                rippleAge: rippleAge
+            )
+        }
+
+        if snapshot.hasShell,
+           let shellTex = loadCachedTexture(key: "sprite_SHELL", imageProvider: {
+               MainActor.assumeIsolated { brain.loadSprite(named: "SHELL") }
+           }) {
+            let h: Float = 0.21
+            let w = h * (Float(shellTex.width) / max(1, Float(shellTex.height))) / aspect
+            drawSprite(
+                enc: enc,
+                texture: shellTex,
+                center: SIMD2<Float>(0.76, 0.87),
+                size: SIMD2<Float>(w, h),
+                keyLow: 0.0,
+                keyHigh: 0.0,
+                opacity: 1.0,
+                caustics: causticsAmt * 0.70,
+                time: elapsed,
+                rippleAge: rippleAge
+            )
+        }
+
         if let fishImg = snapshot.frameImage,
            let currTex = loadCachedTexture(key: "frame_\(snapshot.frameNumber)", imageProvider: { fishImg }) {
             let prevTex = (snapshot.prevFrameImage.flatMap { img in
@@ -333,8 +387,10 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
 
             let tint: SIMD4<Float>
             switch snapshot.mood {
-            case .sluggish:
-                tint = SIMD4<Float>(0.68, 0.88, 1.05, 0.35)
+            case .sleeping:
+                tint = SIMD4<Float>(0.55, 0.68, 0.96, 0.42)
+            case .sluggish, .sleepy:
+                tint = SIMD4<Float>(0.68, 0.88, 1.05, 0.30)
             case .sick, .deceased:
                 tint = SIMD4<Float>(0.65, 0.72, 0.68, 0.45)
             case .playful:
@@ -343,7 +399,7 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
                 tint = SIMD4<Float>(1.0, 1.0, 1.0, 0.0)
             }
 
-            let frameDuration = snapshot.mood == .sluggish
+            let frameDuration = (snapshot.mood == .sluggish || snapshot.isSleeping)
                 ? MopyFishBrain.baseFrameInterval * 2.0
                 : MopyFishBrain.baseFrameInterval
             let blend = Float(max(0.0, min(1.0, (now - snapshot.frameTimestamp) / frameDuration)))
@@ -356,12 +412,12 @@ final class MetalAquariumRenderer: NSObject, MTKViewDelegate {
                 keyLow: 0.035,
                 keyHigh: 0.145,
                 opacity: 1.0,
-                causticsAmount: causticsAmt,
+                causticsAmount: causticsAmt * (1.0 - currentNightAmount * 0.55),
                 time: elapsed,
                 rippleAge: rippleAge,
                 rippleCenter: rippleCenter,
                 frameBlend: blend,
-                waveAmount: snapshot.isDead ? 0.0 : 1.0,
+                waveAmount: snapshot.isDead ? 0.0 : (snapshot.isSleeping ? 0.35 : 1.0),
                 tintColor: tint
             )
             enc.setRenderPipelineState(pipelines.fishBlendPipeline)

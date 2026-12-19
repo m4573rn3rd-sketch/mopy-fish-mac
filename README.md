@@ -9,11 +9,14 @@ A native Swift / SwiftUI macOS rebuild of the classic 1997 **MOPy Fish** virtual
 3. Press **Test (`⌘U`)** to run the `MopyFishTests` XCTest suite.
 
 ## Features
-- **Custom 60 FPS Apple Metal GPU Renderer** (`AquariumShaders.metal` + `MetalAquariumView.swift`) — animated underwater god rays & caustics, smooth black-background chromakey with caustic highlights across the Parrot Fish's scales, interactive water-refraction click ripples, mood/temperature color grading, and GPU-instanced micro-bubbles, food flakes, and SDF hearts
-- **Authentic 662-frame `REALsync` Animation Engine** (`MopyDataParser.swift` + `MopyFishBrain.swift`) directly parsing the 33 clips and seamless frame-to-frame transitions from `mopyfish.dat`
-- **Virtual Pet AI & Persistence:** Feeding (`⌘F`), mood & SFA (Serious Fish Attitude), click-to-play vs. click-to-startle, heater & thermometer (`70°F–75°F` ideal), and Bring Fish to Life recovery
-- **Classic MOPy Points & Accessories:** Rock & Plant (`800 pts`), Animated Air Bubbles + Original WAV Sound (`1600 pts`), Thermometer & Heater (`2400 pts`), and Special Heart Food (`3200 pts`), plus an instant "Unlock All" toggle in Settings
-- **Original 1997 Guide:** Built-in manual reader (`⌘I`) parsed directly from the original `INFO1` resource
+- **Custom 60 FPS Apple Metal GPU Renderer** (`AquariumShaders.metal` + `MetalAquariumView.swift`) — animated underwater god rays & caustics, dual-frame 60 FPS temporal blending, moonlit Nap Time lighting, water cleanliness tinting, interactive click ripples, and GPU-instanced bubbles, food flakes, and SDF hearts
+- **Authentic 662-frame GIMP-Enhanced `REALsync` Engine** (`MopyDataParser.swift` + `MopyFishBrain.swift`) — 400×400 NoHalo-upscaled frames with shortest-path BFS bridge routing and active food-chasing behavior
+- **Full Tamagotchi Virtual Pet Care** (inspired by Play Land):
+  - **Vitals & Status Reports:** Food, Energy, Mood, Health, Tank Cleanliness, and Age (`Hours`)
+  - **Actions:** Interactive **Feed (`⌘F`)**, **Play (`⌘P`)**, **Sleep / Nap Time (`⌘L`)**, and **Next Hour (`⌘H`)**
+  - **Adopt & Switch Multiple Pets (`⌘T`):** Playful Parrot, Chill Parrot, and Foodie Parrot personalities with persistent multi-pet save/load
+- **In-App Aquarium Store (`⌘B`):** Spend MOPy Points on tank decor (**Lava Rock & Plant**, **Air Stone & Bubbles**, **Thermometer & Heater**, **Coral Sea Shell**, **Sunken Treasure Chest**) and supplies (**Special Heart Food**, **Fish Vitamins**, **Water Purifier**)
+- **Original 1997 Guide:** Built-in manual reader parsed directly from the original `INFO1` resource
 
 ## Developer
 Brandon McClain (<m4573rn3rd@gmail.com>)

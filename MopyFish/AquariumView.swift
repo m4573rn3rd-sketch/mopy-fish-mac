@@ -5,6 +5,8 @@ struct AquariumView: View {
     @ObservedObject var brain: MopyFishBrain
     @State private var showManual = false
     @State private var showSettings = false
+    @State private var showStore = false
+    @State private var showPets = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,10 +22,22 @@ struct AquariumView: View {
         .sheet(isPresented: $showSettings) {
             FishSettingsSheet(brain: brain)
         }
+        .sheet(isPresented: $showStore) {
+            AquariumStoreSheet(brain: brain)
+        }
+        .sheet(isPresented: $showPets) {
+            PetRosterSheet(brain: brain)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .mopyOpenStore)) { _ in
+            showStore = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .mopyOpenPets)) { _ in
+            showPets = true
+        }
     }
 
     private var topStatusBar: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             HStack(spacing: 6) {
                 Image(systemName: brain.mood.symbolName)
                     .foregroundStyle(brain.mood.tint)
@@ -32,15 +46,24 @@ struct AquariumView: View {
                 Text("• \(brain.mood.rawValue)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                Text("(\(brain.state.hoursLived)h)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.tertiary)
+                    .help("\(brain.state.personality.rawValue) — \(brain.state.hoursLived) hours cared for")
             }
 
             Spacer()
 
-            HStack(spacing: 12) {
-                Label("\(brain.state.points) pts", systemImage: "shippingbox.fill")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.yellow)
-                    .help("MOPy Points — unlock Plant (800), Bubbles (1600), Thermometer (2400), Heart Food (3200)")
+            HStack(spacing: 10) {
+                Button {
+                    showStore = true
+                } label: {
+                    Label("\(brain.state.points) pts", systemImage: "bag.fill")
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(.yellow)
+                }
+                .buttonStyle(.plain)
+                .help("Click to open the Aquarium Store and spend MOPy Points!")
 
                 if brain.hasThermometer {
                     Label(String(format: "%.0f°F", brain.state.temperatureF), systemImage: "thermometer.medium")
@@ -49,6 +72,7 @@ struct AquariumView: View {
                 }
 
                 MeterPill(label: "Food", value: brain.state.hunger, color: .orange)
+                MeterPill(label: "Energy", value: brain.state.energy, color: .cyan)
                 MeterPill(label: "Mood", value: brain.state.happiness, color: .pink)
             }
         }
@@ -68,9 +92,28 @@ struct AquariumView: View {
             // Custom 60 FPS Apple Metal GPU Aquarium Renderer
             MetalAquariumView(brain: brain)
 
-            // Subtle Metal GPU badge in top-right corner
+            // HUD overlays (Metal GPU badge, Tamagotchi Status Alert, Sleep indicator, and Status Banner)
             VStack {
-                HStack {
+                HStack(alignment: .top) {
+                    if let topAlert = brain.statusAlerts.first {
+                        Label(topAlert, systemImage: "exclamationmark.bubble.fill")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.yellow)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.black.opacity(0.55))
+                            .clipShape(Capsule())
+                            .padding(10)
+                    } else if brain.state.isSleeping {
+                        Label("Zzz... Sleeping (Energy \(Int(brain.state.energy * 100))%)", systemImage: "moon.zzz.fill")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.indigo)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Color.black.opacity(0.55))
+                            .clipShape(Capsule())
+                            .padding(10)
+                    }
                     Spacer()
                     Label("Metal • \(brain.gpuName)", systemImage: "gpu")
                         .font(.caption2)
@@ -84,10 +127,10 @@ struct AquariumView: View {
                 Spacer()
                 Text(brain.statusBanner)
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.80))
+                    .foregroundStyle(.white.opacity(0.85))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 4)
-                    .background(Color.black.opacity(0.45))
+                    .background(Color.black.opacity(0.50))
                     .clipShape(Capsule())
                     .padding(.bottom, 10)
             }
@@ -96,36 +139,54 @@ struct AquariumView: View {
     }
 
     private var bottomControlBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
+            // Core Tamagotchi Pet Care Actions
             Button {
                 brain.feedRegular()
             } label: {
                 Label("Feed", systemImage: "takeoutbag.and.cup.and.straw.fill")
             }
-            .help("Drop regular fish food (⌘F)")
+            .help("Drop food flakes — watch \(brain.state.fishName) swim up to eat! (⌘F)")
 
             Button {
                 brain.feedHeartFood()
             } label: {
-                Label("Heart Food", systemImage: "heart.circle.fill")
+                let countBadge = brain.state.unlockAllAccessories ? "∞" : "\(brain.state.heartFoodCount)"
+                Label("Heart (\(countBadge))", systemImage: "heart.circle.fill")
             }
             .disabled(!brain.hasHeartFood)
-            .help(brain.hasHeartFood ? "Give special heart food!" : "Unlocks at 3200 MOPy points")
+            .help(brain.hasHeartFood ? "Feed Special Heart Food treat!" : "Buy Special Heart Food in the Aquarium Store")
 
-            Divider().frame(height: 18)
+            Button {
+                brain.playWithFish()
+            } label: {
+                Label("Play", systemImage: "sparkles")
+            }
+            .help("Play chase with \(brain.state.fishName) (+100% Mood, +40 pts) (⌘P)")
+
+            Button {
+                brain.toggleSleep()
+            } label: {
+                Label(brain.state.isSleeping ? "Wake" : "Sleep", systemImage: brain.state.isSleeping ? "sun.max.fill" : "moon.zzz.fill")
+            }
+            .help(brain.state.isSleeping ? "Turn tank lights back on (⌘L)" : "Dim tank lights for Nap Time to restore Energy (⌘L)")
+
+            Button {
+                brain.advanceOneHour()
+            } label: {
+                Label("+1 Hr", systemImage: "clock.arrow.circlepath")
+            }
+            .help("Advance virtual pet clock by 1 hour (Tamagotchi Next Hour) (⌘H)")
 
             if brain.hasThermometer {
-                HStack(spacing: 4) {
+                Divider().frame(height: 18)
+                HStack(spacing: 3) {
                     Button {
                         brain.adjustTemperature(delta: -1)
                     } label: {
                         Image(systemName: "minus.circle")
                     }
                     .help("Cool water (-1°F)")
-
-                    Text("Heater")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
 
                     Button {
                         brain.adjustTemperature(delta: 1)
@@ -134,17 +195,25 @@ struct AquariumView: View {
                     }
                     .help("Warm water (+1°F)")
                 }
-                Divider().frame(height: 18)
             }
-
-            Button {
-                brain.earnMopyPoints(200)
-            } label: {
-                Label("+200 MOPy", systemImage: "printer.fill")
-            }
-            .help("Simulate HP MOPy printing reward (+200 points)")
 
             Spacer()
+
+            // Aquarium Store & Multi-Pet Roster
+            Button {
+                showStore = true
+            } label: {
+                Label("Store", systemImage: "bag.fill")
+            }
+            .tint(.orange)
+            .help("Spend MOPy Points on tank decor, food & supplies (⌘B)")
+
+            Button {
+                showPets = true
+            } label: {
+                Label("Pets", systemImage: "fish.fill")
+            }
+            .help("Adopt a new fish or switch saved pets (⌘T)")
 
             Button {
                 brain.toggleSound()
@@ -158,14 +227,14 @@ struct AquariumView: View {
             } label: {
                 Image(systemName: "info.circle")
             }
-            .help("Original 1997 MOPy Fish Guide (⌘I)")
+            .help("Original 1997 MOPy Fish Guide")
 
             Button {
                 showSettings = true
             } label: {
                 Image(systemName: "gearshape")
             }
-            .help("Name fish, unlock accessories, or revive")
+            .help("Settings, Unlock All, or Revive")
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
@@ -181,16 +250,349 @@ private struct MeterPill: View {
     let color: Color
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             ProgressView(value: max(0, min(1, value)))
-                .tint(color)
-                .frame(width: 44)
+                .tint(value < 0.35 ? .red : color)
+                .frame(width: 40)
+        }
+        .help("\(label): \(Int(max(0, min(1, value)) * 100))%")
+    }
+}
+
+// MARK: - Aquarium Store Sheet
+
+private struct AquariumStoreSheet: View {
+    @ObservedObject var brain: MopyFishBrain
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Header
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("MOPy Aquarium Store")
+                        .font(.title3.weight(.semibold))
+                    Text("Spend MOPy Points earned by feeding, playing & caring for \(brain.state.fishName).")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Label("\(brain.state.points) pts", systemImage: "star.circle.fill")
+                    .font(.headline.monospacedDigit())
+                    .foregroundStyle(.yellow)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.yellow.opacity(0.15))
+                    .clipShape(Capsule())
+            }
+            .padding(16)
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(StoreCategory.allCases, id: \.self) { category in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(category.rawValue)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.secondary)
+
+                            ForEach(StoreItem.catalog.filter { $0.category == category }) { item in
+                                StoreItemRow(brain: brain, item: item)
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+
+            Divider()
+            HStack {
+                Button {
+                    brain.earnMopyPoints(200)
+                } label: {
+                    Label("+200 MOPy Bonus", systemImage: "printer.fill")
+                }
+                .help("Classic HP MOPy printing reward (+200 points)")
+
+                Spacer()
+
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(14)
+        }
+        .frame(width: 560, height: 520)
+    }
+}
+
+private struct StoreItemRow: View {
+    @ObservedObject var brain: MopyFishBrain
+    let item: StoreItem
+
+    private var isOwned: Bool {
+        !item.isConsumable && brain.ownsDecor(item.id)
+    }
+
+    private var isEquipped: Bool {
+        !item.isConsumable && brain.isDecorActive(item.id)
+    }
+
+    private var stockCount: Int {
+        switch item.id {
+        case "heartFood": return brain.state.heartFoodCount
+        case "medicine": return brain.state.medicineCount
+        case "cleaner": return brain.state.waterCleanerCount
+        default: return 0
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(Color.blue.opacity(0.14))
+                    .frame(width: 52, height: 52)
+
+                if let spriteName = item.spriteName, let img = brain.loadSprite(named: spriteName) {
+                    Image(nsImage: img)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 40, height: 40)
+                } else {
+                    Image(systemName: item.symbolName)
+                        .font(.title2)
+                        .foregroundStyle(item.id == "heartFood" ? .pink : (item.id == "medicine" ? .green : .cyan))
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(item.name)
+                        .font(.subheadline.weight(.semibold))
+                    if item.isConsumable {
+                        Text("Owned: \(stockCount)")
+                            .font(.caption2.monospacedDigit())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.secondary.opacity(0.16))
+                            .clipShape(Capsule())
+                    } else if isOwned {
+                        Text("Owned")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.green)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Color.green.opacity(0.15))
+                            .clipShape(Capsule())
+                    }
+                }
+                Text(item.subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            if !item.isConsumable && isOwned {
+                Button(isEquipped ? "In Tank ✓" : "Place in Tank") {
+                    brain.toggleEquipItem(item.id)
+                }
+                .buttonStyle(.bordered)
+                .tint(isEquipped ? .green : .accentColor)
+                .controlSize(.small)
+            } else {
+                HStack(spacing: 6) {
+                    if item.isConsumable && (stockCount > 0 || brain.state.unlockAllAccessories) {
+                        Button("Use") {
+                            switch item.id {
+                            case "heartFood": brain.feedHeartFood()
+                            case "medicine": brain.useMedicine()
+                            case "cleaner": brain.cleanTank()
+                            default: break
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
+                    Button {
+                        brain.buyStoreItem(item)
+                    } label: {
+                        Text("Buy • \(item.price) pts")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(brain.state.points < item.price)
+                    .controlSize(.small)
+                }
+            }
+        }
+        .padding(10)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+// MARK: - Tamagotchi Pet Adoption & Roster Sheet
+
+private struct PetRosterSheet: View {
+    @ObservedObject var brain: MopyFishBrain
+    @Environment(\.dismiss) private var dismiss
+    @State private var newName: String = ""
+    @State private var selectedPersonality: FishPersonality = .playful
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("MOPy Play Land — Virtual Pets")
+                        .font(.title3.weight(.semibold))
+                    Text("Adopt a new Parrot Fish personality or switch between saved fish.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Close") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(16)
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    // Live Tamagotchi Status Report for active fish
+                    GroupBox("Status Report — \(brain.state.fishName) (\(brain.state.personality.rawValue))") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 16) {
+                                StatBadge(title: "Food", pct: brain.state.hunger, color: .orange)
+                                StatBadge(title: "Energy", pct: brain.state.energy, color: .cyan)
+                                StatBadge(title: "Mood", pct: brain.state.happiness, color: .pink)
+                                StatBadge(title: "Health", pct: brain.state.health, color: .green)
+                                StatBadge(title: "Tank", pct: brain.state.cleanliness, color: .blue)
+                            }
+                            if brain.statusAlerts.isEmpty {
+                                Label("\(brain.state.fishName) is happy, healthy, and thriving!", systemImage: "checkmark.seal.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.green)
+                            } else {
+                                ForEach(brain.statusAlerts, id: \.self) { alert in
+                                    Label(alert, systemImage: "exclamationmark.triangle.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(.orange)
+                                }
+                            }
+                        }
+                        .padding(6)
+                    }
+
+                    // Saved Fish Profiles (Tamagotchi Load)
+                    GroupBox("Your Saved Fish (\(brain.savedPets.count))") {
+                        VStack(spacing: 8) {
+                            ForEach(brain.savedPets) { pet in
+                                HStack {
+                                    Image(systemName: pet.personality.symbolName)
+                                        .foregroundStyle(pet.id == brain.state.id ? .orange : .secondary)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 6) {
+                                            Text(pet.fishName)
+                                                .font(.subheadline.weight(.semibold))
+                                            if pet.id == brain.state.id {
+                                                Text("Active")
+                                                    .font(.caption2.weight(.semibold))
+                                                    .foregroundStyle(.green)
+                                                    .padding(.horizontal, 6)
+                                                    .padding(.vertical, 1)
+                                                    .background(Color.green.opacity(0.15))
+                                                    .clipShape(Capsule())
+                                            }
+                                        }
+                                        Text("\(pet.personality.rawValue) • Hour \(pet.hoursLived) • Food \(Int(pet.hunger * 100))% • Energy \(Int(pet.energy * 100))% • Mood \(Int(pet.happiness * 100))%")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    if pet.id != brain.state.id {
+                                        Button("Load") {
+                                            brain.switchToFish(id: pet.id)
+                                        }
+                                        .buttonStyle(.borderedProminent)
+                                        .controlSize(.small)
+
+                                        Button(role: .destructive) {
+                                            brain.deleteSavedFish(id: pet.id)
+                                        } label: {
+                                            Image(systemName: "trash")
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+                                    }
+                                }
+                                .padding(.vertical, 3)
+                            }
+                        }
+                        .padding(6)
+                    }
+
+                    // Adopt a New Fish (Tamagotchi Create)
+                    GroupBox("Adopt a New Fish") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            TextField("New Fish Name (e.g. Coral, Bubbles, Spike)", text: $newName)
+                                .textFieldStyle(.roundedBorder)
+
+                            Picker("Personality", selection: $selectedPersonality) {
+                                ForEach(FishPersonality.allCases) { p in
+                                    Text(p.rawValue).tag(p)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+
+                            Text(selectedPersonality.tagline)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+
+                            HStack {
+                                Text("Starts: Food \(Int(selectedPersonality.startingHunger * 100))% • Energy \(Int(selectedPersonality.startingEnergy * 100))% • Mood \(Int(selectedPersonality.startingHappiness * 100))%")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Button("Adopt Fish") {
+                                    brain.adoptNewFish(name: newName, personality: selectedPersonality)
+                                    newName = ""
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                            }
+                        }
+                        .padding(6)
+                    }
+                }
+                .padding(16)
+            }
+        }
+        .frame(width: 560, height: 520)
+    }
+}
+
+private struct StatBadge: View {
+    let title: String
+    let pct: Double
+    let color: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text("\(Int(max(0, min(1, pct)) * 100))%")
+                .font(.subheadline.monospacedDigit().weight(.semibold))
+                .foregroundStyle(pct < 0.35 ? .red : color)
         }
     }
 }
+
+// MARK: - Settings & Manual Sheets
 
 private struct FishSettingsSheet: View {
     @ObservedObject var brain: MopyFishBrain
@@ -209,11 +611,12 @@ private struct FishSettingsSheet: View {
                     set: { brain.toggleUnlockAll($0) }
                 ))
 
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     AccessoryPill(name: "Plant", unlocked: brain.hasPlant)
                     AccessoryPill(name: "Bubbles", unlocked: brain.hasBubbles)
                     AccessoryPill(name: "Thermo", unlocked: brain.hasThermometer)
-                    AccessoryPill(name: "Hearts", unlocked: brain.hasHeartFood)
+                    AccessoryPill(name: "Shell", unlocked: brain.hasShell)
+                    AccessoryPill(name: "Chest", unlocked: brain.hasChest)
                 }
 
                 Toggle("Metal Water Caustics & Particles", isOn: Binding(
@@ -237,13 +640,14 @@ private struct FishSettingsSheet: View {
                 }
                 Spacer()
                 Button("Done") {
+                    brain.saveState()
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
-        .frame(width: 460, height: 375)
+        .frame(width: 470, height: 390)
     }
 }
 
@@ -300,4 +704,9 @@ private struct ManualSheetView: View {
             if selectedID == nil { selectedID = sections.first?.id }
         }
     }
+}
+
+extension Notification.Name {
+    static let mopyOpenStore = Notification.Name("mopyOpenStore")
+    static let mopyOpenPets = Notification.Name("mopyOpenPets")
 }

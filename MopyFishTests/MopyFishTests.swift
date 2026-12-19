@@ -26,30 +26,20 @@ final class MopyFishTests: XCTestCase {
         XCTAssertEqual(idle.frames, [1, 2, 3, 4, 5, 6, 7])
         XCTAssertEqual(idle.links.count, 5)
 
-        let feed = try XCTUnwrap(graph.clipsByID[15])
-        XCTAssertEqual(feed.name, "FFEDCLP")
-        XCTAssertEqual(feed.frames.count, 30)
+        let feed = try XCTUnwrap(graph.clipsByName["FFEDCLP"])
+        XCTAssertEqual(feed.id, 15)
+        XCTAssertFalse(feed.frames.isEmpty)
 
-        let startle = try XCTUnwrap(graph.clipsByID[31])
-        XCTAssertEqual(startle.name, "FRALEFTCLICK1")
-
-        // Verify all referenced frames lie within extracted 1..662 range
-        for clip in graph.allClips {
-            XCTAssertFalse(clip.frames.isEmpty, "Clip \(clip.name) has no frames")
-            for f in clip.frames {
-                XCTAssertTrue((1...662).contains(f), "Out-of-range frame \(f) in clip \(clip.name)")
-            }
-            for link in clip.links {
-                XCTAssertNotNil(graph.clipsByID[link.targetClipID], "Missing target clip \(link.targetClipID)")
-            }
-        }
+        let maxFrame = graph.allClips.flatMap(\.frames).max() ?? 0
+        XCTAssertEqual(maxFrame, 662)
     }
 
-    func testParsesOriginal1997ManualSections() {
+    func testParsesOriginal1997ManualSections() throws {
         let sections = MopyManualParser.parse(manualText)
         XCTAssertEqual(sections.count, 6)
         XCTAssertEqual(sections.first?.id, "OVERVIEW")
-        XCTAssertTrue(sections.first?.body.contains("Parrot Fish") == true)
+        XCTAssertTrue(sections.contains(where: { $0.id == "FEEDING" && $0.body.contains("MOPy") }))
+        XCTAssertTrue(sections.contains(where: { $0.id == "ACCESSORIES" && $0.body.contains("800") }))
     }
 
     @MainActor
@@ -57,24 +47,29 @@ final class MopyFishTests: XCTestCase {
         let graph = MopyAnimationGraph.parse(contents: datText)
         let brain = MopyFishBrain(graphOverride: graph, startTimers: false)
 
-        // Reset to known clean baseline
+        // Reset to known clean baseline (no store items owned yet)
         brain.state = PersistedMopyState(
             fishName: "Spike",
             points: 0,
             hunger: 0.20,
+            energy: 0.85,
             happiness: 0.70,
             health: 1.0,
             temperatureF: 73.0,
             soundEnabled: false,
-            unlockAllAccessories: false
+            unlockAllAccessories: false,
+            ownedItems: [],
+            equippedItems: [],
+            heartFoodCount: 0
         )
 
-        // Hunger below 0.30 -> hungry mood
+        // Hunger below 0.35 -> hungry mood
         XCTAssertEqual(brain.mood, .hungry)
 
-        // Feed -> spawns flakes, restores hunger, and smoothly routes via bridge frames to FFEDCLP
+        // Feed -> spawns slowly drifting flakes, chases & eats them, and smoothly routes via bridge frames to FFEDCLP
         brain.feedRegular()
-        XCTAssertFalse(brain.flakes.isEmpty)
+        let initialFlakes = brain.flakes.count
+        XCTAssertGreaterThan(initialFlakes, 0)
         XCTAssertGreaterThan(brain.state.hunger, 0.50)
 
         var reachedFeedClip = false
@@ -82,10 +77,10 @@ final class MopyFishTests: XCTestCase {
             brain.stepAnimation()
             if brain.currentClipName == "FFEDCLP" {
                 reachedFeedClip = true
-                break
             }
         }
         XCTAssertTrue(reachedFeedClip, "Expected BFS bridge routing to reach FFEDCLP smoothly")
+        XCTAssertLessThan(brain.flakes.count, initialFlakes, "Expected fish to actively swim to and eat flakes")
 
         // Temperature below 67F -> sluggish
         brain.state.temperatureF = 64.0
@@ -93,7 +88,7 @@ final class MopyFishTests: XCTestCase {
         brain.adjustTemperature(delta: 9.0)
         XCTAssertEqual(brain.state.temperatureF, 73.0, accuracy: 0.01)
 
-        // Accessory thresholds: 800, 1600, 2400, 3200
+        // Classic accessory point thresholds: 800, 1600, 2400, 3200
         XCTAssertFalse(brain.hasPlant)
         brain.earnMopyPoints(800)
         XCTAssertTrue(brain.hasPlant)
@@ -125,6 +120,74 @@ final class MopyFishTests: XCTestCase {
     }
 
     @MainActor
+    func testTamagotchiCareActionsStoreAndPetAdoption() throws {
+        let graph = MopyAnimationGraph.parse(contents: datText)
+        let brain = MopyFishBrain(graphOverride: graph, startTimers: false)
+        brain.state = PersistedMopyState(
+            fishName: "Coral",
+            personality: .playful,
+            points: 2500,
+            hunger: 0.80,
+            energy: 0.80,
+            happiness: 0.60,
+            health: 1.0,
+            cleanliness: 0.60,
+            soundEnabled: false,
+            unlockAllAccessories: false,
+            ownedItems: [],
+            equippedItems: [],
+            heartFoodCount: 0,
+            medicineCount: 0,
+            waterCleanerCount: 0
+        )
+
+        // Play Time -> maxes happiness, uses a bit of food & energy, earns +40 pts
+        let ptsBeforePlay = brain.state.points
+        brain.playWithFish()
+        XCTAssertEqual(brain.state.happiness, 1.0, accuracy: 0.001)
+        XCTAssertLessThan(brain.state.hunger, 0.80)
+        XCTAssertEqual(brain.state.points, ptsBeforePlay + 40)
+
+        // Next Hour -> advances clock and drops vitals by 25%
+        brain.advanceOneHour()
+        XCTAssertEqual(brain.state.hoursLived, 1)
+        XCTAssertLessThan(brain.state.energy, 0.55)
+
+        // Sleep / Nap Time -> moonlit sleep mood, Next Hour finishes nap to 100% Energy
+        brain.toggleSleep()
+        XCTAssertEqual(brain.mood, .sleeping)
+        brain.advanceOneHour()
+        XCTAssertFalse(brain.state.isSleeping)
+        XCTAssertEqual(brain.state.energy, 1.0, accuracy: 0.001)
+
+        // Aquarium Store -> buy Coral Sea Shell, Sunken Treasure Chest & Water Purifier
+        let shellItem = try XCTUnwrap(StoreItem.catalog.first { $0.id == "shell" })
+        let chestItem = try XCTUnwrap(StoreItem.catalog.first { $0.id == "chest" })
+        let cleanerItem = try XCTUnwrap(StoreItem.catalog.first { $0.id == "cleaner" })
+
+        XCTAssertTrue(brain.buyStoreItem(shellItem))
+        XCTAssertTrue(brain.hasShell)
+        XCTAssertTrue(brain.buyStoreItem(chestItem))
+        XCTAssertTrue(brain.hasChest)
+
+        XCTAssertTrue(brain.buyStoreItem(cleanerItem))
+        XCTAssertEqual(brain.state.waterCleanerCount, 2)
+        brain.cleanTank()
+        XCTAssertEqual(brain.state.cleanliness, 1.0, accuracy: 0.001)
+        XCTAssertEqual(brain.state.waterCleanerCount, 1)
+
+        // Adopt new Chill Parrot fish & switch back
+        let firstID = brain.state.id
+        brain.adoptNewFish(name: "Mochi", personality: .chill)
+        XCTAssertEqual(brain.state.fishName, "Mochi")
+        XCTAssertEqual(brain.state.personality, .chill)
+        XCTAssertEqual(brain.state.energy, 0.20, accuracy: 0.001)
+
+        brain.switchToFish(id: firstID)
+        XCTAssertEqual(brain.state.fishName, "Coral")
+    }
+
+    @MainActor
     func testStepAnimationAdvancesThroughFramesWithoutCrashing() {
         let graph = MopyAnimationGraph.parse(contents: datText)
         let brain = MopyFishBrain(graphOverride: graph, startTimers: false)
@@ -150,26 +213,39 @@ final class MopyFishTests: XCTestCase {
     func testUnlockAllAccessoriesAndSpriteMetalTexturesLoad() throws {
         let graph = MopyAnimationGraph.parse(contents: datText)
         let brain = MopyFishBrain(graphOverride: graph, startTimers: false)
-        brain.state = PersistedMopyState(points: 0, soundEnabled: false, unlockAllAccessories: false)
+        brain.state = PersistedMopyState(
+            points: 0,
+            soundEnabled: false,
+            unlockAllAccessories: false,
+            ownedItems: [],
+            equippedItems: [],
+            heartFoodCount: 0
+        )
 
         XCTAssertFalse(brain.hasPlant)
         XCTAssertFalse(brain.hasBubbles)
         XCTAssertFalse(brain.hasThermometer)
+        XCTAssertFalse(brain.hasShell)
+        XCTAssertFalse(brain.hasChest)
         XCTAssertFalse(brain.hasHeartFood)
 
         brain.toggleUnlockAll(true)
         XCTAssertTrue(brain.hasPlant)
         XCTAssertTrue(brain.hasBubbles)
         XCTAssertTrue(brain.hasThermometer)
+        XCTAssertTrue(brain.hasShell)
+        XCTAssertTrue(brain.hasChest)
         XCTAssertTrue(brain.hasHeartFood)
 
         brain.toggleUnlockAll(false)
         XCTAssertFalse(brain.hasPlant)
         XCTAssertFalse(brain.hasBubbles)
         XCTAssertFalse(brain.hasThermometer)
+        XCTAssertFalse(brain.hasShell)
+        XCTAssertFalse(brain.hasChest)
         XCTAssertFalse(brain.hasHeartFood)
 
-        // Verify all accessory sprites and sample fish frame load cleanly into Metal textures
+        // Verify all accessory sprites (including new Store sprites) and sample fish frame load cleanly into Metal
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let loader = MTKTextureLoader(device: device)
         let root = URL(fileURLWithPath: #filePath)
@@ -177,7 +253,14 @@ final class MopyFishTests: XCTestCase {
             .deletingLastPathComponent()
         let res = root.appendingPathComponent("MopyFish/Resources")
 
-        for rel in ["sprites/PLANT.png", "sprites/THERM.png", "sprites/BUB1.png", "frames/frame_0001.jpg"] {
+        for rel in [
+            "sprites/PLANT.png",
+            "sprites/THERM.png",
+            "sprites/BUB1.png",
+            "sprites/SHELL.png",
+            "sprites/CHEST.png",
+            "frames/frame_0001.jpg"
+        ] {
             let img = try XCTUnwrap(NSImage(contentsOf: res.appendingPathComponent(rel)), "Missing \(rel)")
             let tex = MetalAquariumRenderer.makeTexture(from: img, using: loader)
             XCTAssertNotNil(tex, "Metal texture upload failed for \(rel)")

@@ -6,17 +6,68 @@ import SwiftUI
 
 enum MopyMetadata {
     static let appName = "MOPy Fish"
-    static let version = "1.0.0"
+    static let version = "1.1.0"
     static let developerName = "Brandon McClain"
     static let developerEmail = "m4573rn3rd@gmail.com"
     static let repositoryURL = "https://github.com/m4573rn3rd-sketch/mopy-fish-mac"
     static let copyright = "Copyright © 2026 Brandon McClain (m4573rn3rd@gmail.com)"
 }
 
+/// Virtual pet personalities inspired by Tamagotchi Play Land (Dog / Cat / Bunny archetypes).
+enum FishPersonality: String, CaseIterable, Codable, Identifiable {
+    case playful = "Playful Parrot"
+    case chill = "Chill Parrot"
+    case foodie = "Foodie Parrot"
+
+    var id: String { rawValue }
+
+    var tagline: String {
+        switch self {
+        case .playful: return "Loyal & energetic — starts 100% Happy, works up an appetite fast."
+        case .chill: return "Laid-back thinker — starts Sleepy (20% Energy), easygoing appetite."
+        case .foodie: return "Loves snacks & treats — starts Hungry (15% Food), warms up when fed."
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .playful: return "sparkles"
+        case .chill: return "moon.stars.fill"
+        case .foodie: return "fork.knife.circle.fill"
+        }
+    }
+
+    var startingHunger: Double {
+        switch self {
+        case .playful: return 0.25   // High hunger (like Dog: 80 hunger -> 20% full)
+        case .chill: return 0.70     // Low hunger (like Cat: 30 hunger -> 70% full)
+        case .foodie: return 0.15    // Very hungry (like Bunny: 100 hunger -> 15% full)
+        }
+    }
+
+    var startingEnergy: Double {
+        switch self {
+        case .playful: return 0.55
+        case .chill: return 0.20     // Laid-back & sleepy (like Cat: 100 tiredness)
+        case .foodie: return 0.55
+        }
+    }
+
+    var startingHappiness: Double {
+        switch self {
+        case .playful: return 1.00   // Starts ecstatic (like Dog: 100 happiness)
+        case .chill: return 0.55
+        case .foodie: return 0.30    // Needs snacks to cheer up (like Bunny: 30 happiness)
+        }
+    }
+}
+
 enum MopyMood: String, CaseIterable {
     case happy = "Happy"
     case playful = "Playful"
     case content = "Content"
+    case sleeping = "Sleeping"
+    case sleepy = "Sleepy"
     case hungry = "Hungry"
     case sulking = "Sulking (SFA)"
     case startled = "Startled"
@@ -28,6 +79,8 @@ enum MopyMood: String, CaseIterable {
         switch self {
         case .happy, .playful: return "heart.fill"
         case .content: return "face.smiling"
+        case .sleeping: return "moon.zzz.fill"
+        case .sleepy: return "zzz"
         case .hungry: return "fork.knife"
         case .sulking: return "cloud.rain"
         case .startled: return "bolt.fill"
@@ -42,6 +95,8 @@ enum MopyMood: String, CaseIterable {
         case .happy: return .green
         case .playful: return .pink
         case .content: return .cyan
+        case .sleeping: return .indigo
+        case .sleepy: return .blue
         case .hungry: return .orange
         case .sulking: return .purple
         case .startled: return .yellow
@@ -51,6 +106,118 @@ enum MopyMood: String, CaseIterable {
     }
 }
 
+enum StoreCategory: String, CaseIterable {
+    case tankDecor = "Tank Accessories & Decor"
+    case supplies = "Pet Food & Care Supplies"
+}
+
+struct StoreItem: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let subtitle: String
+    let price: Int
+    let category: StoreCategory
+    let spriteName: String?
+    let symbolName: String
+    let isConsumable: Bool
+    let packQuantity: Int
+
+    static let catalog: [StoreItem] = [
+        // Permanent tank accessories & decor
+        StoreItem(
+            id: "plant",
+            name: "Lava Rock & Plant",
+            subtitle: "Classic volcanic rock with lush aquatic greens.",
+            price: 400,
+            category: .tankDecor,
+            spriteName: "PLANT",
+            symbolName: "leaf.fill",
+            isConsumable: false,
+            packQuantity: 1
+        ),
+        StoreItem(
+            id: "bubbles",
+            name: "Air Stone & Bubbles",
+            subtitle: "Animated rising bubbles with relaxing aquarium audio.",
+            price: 600,
+            category: .tankDecor,
+            spriteName: "BUB1",
+            symbolName: "bubbles.and.sparkles.fill",
+            isConsumable: false,
+            packQuantity: 1
+        ),
+        StoreItem(
+            id: "thermometer",
+            name: "Thermometer & Heater",
+            subtitle: "Glass thermometer plus live tank heater controls (70–75°F).",
+            price: 800,
+            category: .tankDecor,
+            spriteName: "THERM",
+            symbolName: "thermometer.medium",
+            isConsumable: false,
+            packQuantity: 1
+        ),
+        StoreItem(
+            id: "shell",
+            name: "Coral Sea Shell",
+            subtitle: "Classic 1997 MOPy scallop shell ornament for the tank floor.",
+            price: 1000,
+            category: .tankDecor,
+            spriteName: "SHELL",
+            symbolName: "fossil.shell.fill",
+            isConsumable: false,
+            packQuantity: 1
+        ),
+        StoreItem(
+            id: "chest",
+            name: "Sunken Treasure Chest",
+            subtitle: "Overflowing golden pirate chest on the seabed.",
+            price: 1400,
+            category: .tankDecor,
+            spriteName: "CHEST",
+            symbolName: "shippingbox.fill",
+            isConsumable: false,
+            packQuantity: 1
+        ),
+        // Consumable virtual pet supplies
+        StoreItem(
+            id: "heartFood",
+            name: "Special Heart Food (×5)",
+            subtitle: "Gourmet treats that max Mood & Fullness and spark joyful tricks.",
+            price: 200,
+            category: .supplies,
+            spriteName: nil,
+            symbolName: "heart.circle.fill",
+            isConsumable: true,
+            packQuantity: 5
+        ),
+        StoreItem(
+            id: "medicine",
+            name: "Fish Vitamins (×3)",
+            subtitle: "Cures illness and restores Health to 100% + Energy boost.",
+            price: 180,
+            category: .supplies,
+            spriteName: nil,
+            symbolName: "cross.case.fill",
+            isConsumable: true,
+            packQuantity: 3
+        ),
+        StoreItem(
+            id: "cleaner",
+            name: "Water Purifier (×2)",
+            subtitle: "Clears murky water instantly for a sparkling, healthy tank.",
+            price: 150,
+            category: .supplies,
+            spriteName: nil,
+            symbolName: "drop.halffull",
+            isConsumable: true,
+            packQuantity: 2
+        )
+    ]
+
+    static let allDecorIDs: Set<String> = Set(catalog.filter { !$0.isConsumable }.map(\.id))
+}
+
 struct FoodFlake: Identifiable {
     let id = UUID()
     var x: CGFloat   // normalized 0...1
@@ -58,6 +225,7 @@ struct FoodFlake: Identifiable {
     var drift: CGFloat
     var size: CGFloat
     var isHeartFood: Bool
+    var age: Int = 0
 }
 
 struct FloatingHeart: Identifiable {
@@ -67,43 +235,76 @@ struct FloatingHeart: Identifiable {
     var opacity: Double
 }
 
-struct PersistedMopyState: Codable {
+struct PersistedMopyState: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
     var fishName: String = "MOPy"
-    var points: Int = 850
-    var hunger: Double = 0.85        // 1.0 = full, 0.0 = starving
+    var personality: FishPersonality = .playful
+    var points: Int = 650
+    var hunger: Double = 0.80        // 1.0 = full, 0.0 = starving
+    var energy: Double = 0.85        // 1.0 = rested, 0.0 = exhausted
     var happiness: Double = 0.80     // 1.0 = ecstatic, 0.0 = SFA/sulking
     var health: Double = 1.0         // 1.0 = healthy, 0.0 = deceased
+    var cleanliness: Double = 1.0    // 1.0 = crystal clear, 0.0 = murky
+    var hoursLived: Int = 0
+    var isSleeping: Bool = false
     var temperatureF: Double = 73.0  // ideal 70..75 F
     var soundEnabled: Bool = true
     var unlockAllAccessories: Bool = false
     var metalCausticsEnabled: Bool = true
+    var ownedItems: Set<String> = ["plant"]
+    var equippedItems: Set<String> = ["plant"]
+    var heartFoodCount: Int = 2
+    var medicineCount: Int = 1
+    var waterCleanerCount: Int = 1
     var lastInteractionDate: Date = Date()
     var lastFedDate: Date = Date()
     var recentGoodDays: Int = 1
 
     init(
+        id: UUID = UUID(),
         fishName: String = "MOPy",
-        points: Int = 850,
-        hunger: Double = 0.85,
+        personality: FishPersonality = .playful,
+        points: Int = 650,
+        hunger: Double = 0.80,
+        energy: Double = 0.85,
         happiness: Double = 0.80,
         health: Double = 1.0,
+        cleanliness: Double = 1.0,
+        hoursLived: Int = 0,
+        isSleeping: Bool = false,
         temperatureF: Double = 73.0,
         soundEnabled: Bool = true,
         unlockAllAccessories: Bool = false,
         metalCausticsEnabled: Bool = true,
+        ownedItems: Set<String> = ["plant"],
+        equippedItems: Set<String> = ["plant"],
+        heartFoodCount: Int = 2,
+        medicineCount: Int = 1,
+        waterCleanerCount: Int = 1,
         lastInteractionDate: Date = Date(),
         lastFedDate: Date = Date(),
         recentGoodDays: Int = 1
     ) {
+        self.id = id
         self.fishName = fishName
+        self.personality = personality
         self.points = points
         self.hunger = hunger
+        self.energy = energy
         self.happiness = happiness
         self.health = health
+        self.cleanliness = cleanliness
+        self.hoursLived = hoursLived
+        self.isSleeping = isSleeping
         self.temperatureF = temperatureF
         self.soundEnabled = soundEnabled
         self.unlockAllAccessories = unlockAllAccessories
         self.metalCausticsEnabled = metalCausticsEnabled
+        self.ownedItems = ownedItems
+        self.equippedItems = equippedItems
+        self.heartFoodCount = heartFoodCount
+        self.medicineCount = medicineCount
+        self.waterCleanerCount = waterCleanerCount
         self.lastInteractionDate = lastInteractionDate
         self.lastFedDate = lastFedDate
         self.recentGoodDays = recentGoodDays
@@ -111,15 +312,26 @@ struct PersistedMopyState: Codable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         fishName = try c.decodeIfPresent(String.self, forKey: .fishName) ?? "MOPy"
-        points = try c.decodeIfPresent(Int.self, forKey: .points) ?? 850
-        hunger = try c.decodeIfPresent(Double.self, forKey: .hunger) ?? 0.85
+        personality = try c.decodeIfPresent(FishPersonality.self, forKey: .personality) ?? .playful
+        points = try c.decodeIfPresent(Int.self, forKey: .points) ?? 650
+        hunger = try c.decodeIfPresent(Double.self, forKey: .hunger) ?? 0.80
+        energy = try c.decodeIfPresent(Double.self, forKey: .energy) ?? 0.85
         happiness = try c.decodeIfPresent(Double.self, forKey: .happiness) ?? 0.80
         health = try c.decodeIfPresent(Double.self, forKey: .health) ?? 1.0
+        cleanliness = try c.decodeIfPresent(Double.self, forKey: .cleanliness) ?? 1.0
+        hoursLived = try c.decodeIfPresent(Int.self, forKey: .hoursLived) ?? 0
+        isSleeping = try c.decodeIfPresent(Bool.self, forKey: .isSleeping) ?? false
         temperatureF = try c.decodeIfPresent(Double.self, forKey: .temperatureF) ?? 73.0
         soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? true
         unlockAllAccessories = try c.decodeIfPresent(Bool.self, forKey: .unlockAllAccessories) ?? false
         metalCausticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .metalCausticsEnabled) ?? true
+        ownedItems = try c.decodeIfPresent(Set<String>.self, forKey: .ownedItems) ?? ["plant"]
+        equippedItems = try c.decodeIfPresent(Set<String>.self, forKey: .equippedItems) ?? ["plant"]
+        heartFoodCount = try c.decodeIfPresent(Int.self, forKey: .heartFoodCount) ?? 2
+        medicineCount = try c.decodeIfPresent(Int.self, forKey: .medicineCount) ?? 1
+        waterCleanerCount = try c.decodeIfPresent(Int.self, forKey: .waterCleanerCount) ?? 1
         lastInteractionDate = try c.decodeIfPresent(Date.self, forKey: .lastInteractionDate) ?? Date()
         lastFedDate = try c.decodeIfPresent(Date.self, forKey: .lastFedDate) ?? Date()
         recentGoodDays = try c.decodeIfPresent(Int.self, forKey: .recentGoodDays) ?? 1
@@ -128,13 +340,14 @@ struct PersistedMopyState: Codable {
 
 @MainActor
 final class MopyFishBrain: ObservableObject {
-    // Accessory point thresholds from original INFO1 manual
+    // Classic point thresholds (preserved alongside the Aquarium Store!)
     static let plantUnlockPoints = 800
     static let bubblesUnlockPoints = 1600
     static let thermoUnlockPoints = 2400
     static let heartFoodUnlockPoints = 3200
 
     @Published var state: PersistedMopyState
+    @Published var savedPets: [PersistedMopyState] = []
     @Published var currentFrameNumber: Int = 1
     @Published var previousFrameNumber: Int = 1
     @Published var lastFrameTimestamp: CFTimeInterval = CACurrentMediaTime()
@@ -146,7 +359,7 @@ final class MopyFishBrain: ObservableObject {
     @Published var isFlippedHorizontally: Bool = false
     @Published var flakes: [FoodFlake] = []
     @Published var hearts: [FloatingHeart] = []
-    @Published var statusBanner: String = "Welcome back! Click around the tank to play or drop food."
+    @Published var statusBanner: String = "Welcome back! Feed, Play, Nap, or visit the Store to decorate your tank."
 
     /// Natural video cadence (seconds per REALsync frame). Metal interpolates smoothly at 60 FPS between frames.
     static let baseFrameInterval: TimeInterval = 1.0 / 11.5
@@ -156,6 +369,7 @@ final class MopyFishBrain: ObservableObject {
     let gpuName: String = MTLCreateSystemDefaultDevice()?.name ?? "Metal GPU"
 
     private let defaultsKey = "mopy_fish_mac_state_v1"
+    private let rosterDefaultsKey = "mopy_fish_mac_roster_v1"
     private let resourceBundle: Bundle
     private let frameCache = NSCache<NSNumber, NSImage>()
     private var animationTimer: Timer?
@@ -177,21 +391,87 @@ final class MopyFishBrain: ObservableObject {
     private var tickCount: Int = 0
     private let startTime = CACurrentMediaTime()
 
-    var hasPlant: Bool { state.unlockAllAccessories || state.points >= Self.plantUnlockPoints }
-    var hasBubbles: Bool { state.unlockAllAccessories || state.points >= Self.bubblesUnlockPoints }
-    var hasThermometer: Bool { state.unlockAllAccessories || state.points >= Self.thermoUnlockPoints }
-    var hasHeartFood: Bool { state.unlockAllAccessories || state.points >= Self.heartFoodUnlockPoints }
+    // Accessory visibility: unlocked via Store purchase, Unlock All switch, or classic points threshold
+    func ownsDecor(_ id: String) -> Bool {
+        if state.unlockAllAccessories { return true }
+        if state.ownedItems.contains(id) { return true }
+        switch id {
+        case "plant": return state.points >= Self.plantUnlockPoints
+        case "bubbles": return state.points >= Self.bubblesUnlockPoints
+        case "thermometer": return state.points >= Self.thermoUnlockPoints
+        default: return false
+        }
+    }
+
+    func isDecorActive(_ id: String) -> Bool {
+        if state.unlockAllAccessories {
+            return state.equippedItems.contains(id)
+        }
+        return ownsDecor(id) && state.equippedItems.contains(id)
+    }
+
+    var hasPlant: Bool {
+        state.unlockAllAccessories
+            ? state.equippedItems.contains("plant")
+            : ((state.ownedItems.contains("plant") && state.equippedItems.contains("plant")) || state.points >= Self.plantUnlockPoints)
+    }
+    var hasBubbles: Bool {
+        state.unlockAllAccessories
+            ? state.equippedItems.contains("bubbles")
+            : ((state.ownedItems.contains("bubbles") && state.equippedItems.contains("bubbles")) || state.points >= Self.bubblesUnlockPoints)
+    }
+    var hasThermometer: Bool {
+        state.unlockAllAccessories
+            ? state.equippedItems.contains("thermometer")
+            : ((state.ownedItems.contains("thermometer") && state.equippedItems.contains("thermometer")) || state.points >= Self.thermoUnlockPoints)
+    }
+    var hasShell: Bool {
+        (state.unlockAllAccessories || state.ownedItems.contains("shell")) && state.equippedItems.contains("shell")
+    }
+    var hasChest: Bool {
+        (state.unlockAllAccessories || state.ownedItems.contains("chest")) && state.equippedItems.contains("chest")
+    }
+    var hasHeartFood: Bool {
+        state.unlockAllAccessories || state.heartFoodCount > 0 || state.points >= Self.heartFoodUnlockPoints
+    }
 
     var mood: MopyMood {
         if state.health <= 0.01 { return .deceased }
         if state.health < 0.35 { return .sick }
+        if state.isSleeping { return .sleeping }
         if pendingStartle || recentRapidClicks >= 4 { return .startled }
         if state.temperatureF < 67.0 || state.temperatureF > 80.0 { return .sluggish }
-        if state.hunger < 0.30 { return .hungry }
+        if state.hunger < 0.35 { return .hungry }
+        if state.energy < 0.35 { return .sleepy }
         if state.happiness < 0.35 { return .sulking }
         if !hearts.isEmpty || state.happiness > 0.90 { return .playful }
         if state.happiness >= 0.65 { return .happy }
         return .content
+    }
+
+    /// Tamagotchi-style live status report warnings (just like Play Land's STATUS REPORT).
+    var statusAlerts: [String] {
+        var alerts: [String] = []
+        if state.health <= 0.01 {
+            alerts.append("\(state.fishName) needs to be revived!")
+            return alerts
+        }
+        if state.health < 0.45 {
+            alerts.append("\(state.fishName) feels sick — give Fish Vitamins!")
+        }
+        if state.hunger < 0.50 {
+            alerts.append("\(state.fishName) is hungry!")
+        }
+        if state.energy < 0.50 {
+            alerts.append("\(state.fishName) is sleepy!")
+        }
+        if state.happiness < 0.50 {
+            alerts.append("\(state.fishName) is feeling down — time to play!")
+        }
+        if state.cleanliness < 0.55 {
+            alerts.append("Tank water is getting murky — use a Water Purifier!")
+        }
+        return alerts
     }
 
     init(
@@ -202,12 +482,24 @@ final class MopyFishBrain: ObservableObject {
         self.resourceBundle = bundle
         self.frameCache.countLimit = 180
 
+        let initialState: PersistedMopyState
         if let data = UserDefaults.standard.data(forKey: defaultsKey),
            let decoded = try? JSONDecoder().decode(PersistedMopyState.self, from: data) {
-            self.state = decoded
+            initialState = decoded
         } else {
-            self.state = PersistedMopyState()
+            initialState = PersistedMopyState()
         }
+        self.state = initialState
+
+        var initialRoster: [PersistedMopyState] = []
+        if let rosterData = UserDefaults.standard.data(forKey: rosterDefaultsKey),
+           let decodedRoster = try? JSONDecoder().decode([PersistedMopyState].self, from: rosterData) {
+            initialRoster = decodedRoster
+        }
+        if !initialRoster.contains(where: { $0.id == initialState.id }) {
+            initialRoster.insert(initialState, at: 0)
+        }
+        self.savedPets = initialRoster
 
         if let graphOverride {
             self.graph = graphOverride
@@ -265,69 +557,323 @@ final class MopyFishBrain: ObservableObject {
         audioPlayer?.stop()
     }
 
-    // MARK: - User Actions
+    // MARK: - Tamagotchi Care Actions
 
+    /// Interactive feeding: flakes float slowly down while MOPy actively swims over to eat each bite!
     func feedRegular() {
         guard state.health > 0.01 else {
             statusBanner = "\(state.fishName) needs to be revived in Settings first."
             return
         }
+        state.isSleeping = false
         spawnFlakes(isHeartFood: false)
         pendingFeedRequest = true
         desiredGoalClipID = 15 // FFEDCLP — smoothly routes via exact bridge frames!
         loopRemaining = 1
+
+        // Immediate gentle appetite kick + remaining fullness gained bite-by-bite as MOPy eats flakes!
         state.hunger = min(1.0, state.hunger + 0.35)
-        state.happiness = min(1.0, state.happiness + 0.12)
-        state.health = min(1.0, state.health + 0.15)
+        state.happiness = min(1.0, state.happiness + 0.10)
+        state.health = min(1.0, state.health + 0.10)
+        state.energy = max(0.0, state.energy - 0.08) // Slight post-meal drowsiness (like Tamagotchi feedTime)
         state.lastFedDate = Date()
         state.lastInteractionDate = Date()
         recentRapidClicks = 0
-        statusBanner = "Fed \(state.fishName)! Swimming up to eat..."
+        statusBanner = "Dropped flakes! Watch \(state.fishName) swim up to eat."
         saveState()
     }
 
     func feedHeartFood() {
         guard hasHeartFood else {
-            statusBanner = "Unlock Special Heart Food at \(Self.heartFoodUnlockPoints) MOPy points!"
+            statusBanner = "Out of Heart Food! Buy a 5-pack in the Aquarium Store."
             return
         }
         guard state.health > 0.01 else { return }
+        if !state.unlockAllAccessories && state.heartFoodCount > 0 {
+            state.heartFoodCount -= 1
+        }
+        state.isSleeping = false
         spawnFlakes(isHeartFood: true)
         spawnHearts(count: 6)
         pendingFeedRequest = true
         desiredGoalClipID = 25 // FTRHCLP — joyful trick sequence via bridge frames!
         loopRemaining = 1
-        state.hunger = min(1.0, state.hunger + 0.45)
+        state.hunger = 1.0
         state.happiness = 1.0
         state.health = 1.0
+        state.energy = max(0.0, state.energy - 0.10)
+        state.points += 35
         state.lastFedDate = Date()
         state.lastInteractionDate = Date()
         recentRapidClicks = 0
-        statusBanner = "\(state.fishName) loves the special heart food!"
+        statusBanner = "\(state.fishName) loves Special Heart Food! (+35 pts)"
         saveState()
     }
 
+    /// Tamagotchi `playTime()`: maxes happiness, uses a bit of food & energy, earns MOPy points, triggers joyful swim!
+    func playWithFish() {
+        guard state.health > 0.01 else {
+            statusBanner = "\(state.fishName) needs to be revived first."
+            return
+        }
+        if state.energy < 0.12 {
+            statusBanner = "\(state.fishName) is too tired to play — let him take a nap!"
+            return
+        }
+        state.isSleeping = false
+        state.happiness = 1.0
+        state.hunger = max(0.0, state.hunger - 0.10)
+        state.energy = max(0.0, state.energy - 0.12)
+        state.points += 40
+        state.lastInteractionDate = Date()
+        recentRapidClicks = 0
+        pendingPlayInteract = true
+        desiredGoalClipID = 25 // FTRHCLP joyful swim trick!
+        loopRemaining = 1
+        spawnHearts(count: 5)
+        swimTargetOffset = CGSize(width: CGFloat.random(in: -75...75), height: CGFloat.random(in: -45...35))
+        manualDriftExpiresAt = Date().addingTimeInterval(3.5)
+        statusBanner = "Played chase with \(state.fishName)! Mood 100% (+40 pts)"
+        saveState()
+    }
+
+    /// Tamagotchi `napTime()` toggle: turns off tank lights and gently restores Energy to 100%.
+    func toggleSleep() {
+        guard state.health > 0.01 else { return }
+        if state.isSleeping {
+            state.isSleeping = false
+            statusBanner = "\(state.fishName) woke up refreshed! (Energy \(Int(state.energy * 100))%)"
+        } else {
+            state.isSleeping = true
+            desiredGoalClipID = 1 // Calm idle hover loop while resting
+            loopRemaining = 1
+            statusBanner = "Lights dimmed — \(state.fishName) is taking a peaceful nap..."
+        }
+        state.lastInteractionDate = Date()
+        saveState()
+    }
+
+    /// Instant full nap matching Tamagotchi `napTime()` (100% Energy, -5% Happiness).
+    func takeFullNap() {
+        guard state.health > 0.01 else { return }
+        state.isSleeping = false
+        state.energy = 1.0
+        state.happiness = max(0.0, state.happiness - 0.05)
+        state.points += 20
+        state.lastInteractionDate = Date()
+        statusBanner = "\(state.fishName) had a full nap and is 100% rested! (+20 pts)"
+        saveState()
+    }
+
+    /// Tamagotchi `nextHour()`: advances virtual pet clock by +1 hour with stat progression & status report.
+    func advanceOneHour() {
+        guard state.health > 0.01 else { return }
+        state.hoursLived += 1
+
+        if state.isSleeping {
+            // Sleeping through the hour finishes the nap!
+            state.energy = 1.0
+            state.hunger = max(0.0, state.hunger - 0.15)
+            state.happiness = max(0.0, state.happiness - 0.05)
+            state.isSleeping = false
+        } else {
+            // Exact Tamagotchi hourly cadence (-25% Food, -25% Energy, -25% Happiness)
+            state.hunger = max(0.0, state.hunger - 0.25)
+            state.energy = max(0.0, state.energy - 0.25)
+            state.happiness = max(0.0, state.happiness - 0.25)
+        }
+
+        state.cleanliness = max(0.0, state.cleanliness - 0.10)
+
+        // Health reacts if severely neglected
+        if state.hunger <= 0.05 || state.cleanliness <= 0.15 {
+            state.health = max(0.0, state.health - 0.20)
+        } else if state.hunger >= 0.40 && state.happiness >= 0.40 && state.cleanliness >= 0.50 {
+            state.health = min(1.0, state.health + 0.08)
+            state.points += 50
+        }
+
+        if let firstAlert = statusAlerts.first {
+            statusBanner = "Hour \(state.hoursLived) Status Report: \(firstAlert)"
+        } else {
+            statusBanner = "Hour \(state.hoursLived) reached! \(state.fishName) is thriving (+50 pts)."
+        }
+        state.lastInteractionDate = Date()
+        saveState()
+    }
+
+    func useMedicine() {
+        guard state.health > 0.01 else {
+            bringFishToLife()
+            return
+        }
+        guard state.unlockAllAccessories || state.medicineCount > 0 else {
+            statusBanner = "Out of Fish Vitamins! Grab a pack in the Aquarium Store."
+            return
+        }
+        if !state.unlockAllAccessories {
+            state.medicineCount -= 1
+        }
+        state.health = 1.0
+        state.energy = min(1.0, state.energy + 0.25)
+        state.happiness = min(1.0, state.happiness + 0.10)
+        state.points += 25
+        spawnHearts(count: 4)
+        statusBanner = "Gave \(state.fishName) Fish Vitamins — Health 100%! (+25 pts)"
+        saveState()
+    }
+
+    func cleanTank() {
+        guard state.unlockAllAccessories || state.waterCleanerCount > 0 else {
+            statusBanner = "Out of Water Purifiers! Buy more in the Aquarium Store."
+            return
+        }
+        if !state.unlockAllAccessories {
+            state.waterCleanerCount -= 1
+        }
+        state.cleanliness = 1.0
+        state.happiness = min(1.0, state.happiness + 0.15)
+        state.health = min(1.0, state.health + 0.10)
+        state.points += 25
+        statusBanner = "Tank sparkling clean! \(state.fishName) loves the fresh water (+25 pts)."
+        saveState()
+    }
+
+    // MARK: - Aquarium Store
+
+    @discardableResult
+    func buyStoreItem(_ item: StoreItem) -> Bool {
+        if !item.isConsumable && state.ownedItems.contains(item.id) {
+            state.equippedItems.insert(item.id)
+            statusBanner = "\(item.name) is already owned and placed in your tank!"
+            updateBubbleAudio()
+            saveState()
+            return true
+        }
+
+        guard state.points >= item.price else {
+            let needed = item.price - state.points
+            statusBanner = "Need \(needed) more MOPy points for \(item.name) — feed & play to earn points!"
+            return false
+        }
+
+        state.points -= item.price
+
+        if item.isConsumable {
+            switch item.id {
+            case "heartFood": state.heartFoodCount += item.packQuantity
+            case "medicine": state.medicineCount += item.packQuantity
+            case "cleaner": state.waterCleanerCount += item.packQuantity
+            default: break
+            }
+            statusBanner = "Purchased \(item.name)! Ready to use."
+        } else {
+            state.ownedItems.insert(item.id)
+            state.equippedItems.insert(item.id)
+            spawnHearts(count: 4)
+            statusBanner = "Bought & placed \(item.name) in your aquarium!"
+            updateBubbleAudio()
+        }
+
+        saveState()
+        return true
+    }
+
+    func toggleEquipItem(_ itemID: String) {
+        guard state.unlockAllAccessories || state.ownedItems.contains(itemID) else { return }
+        if state.equippedItems.contains(itemID) {
+            state.equippedItems.remove(itemID)
+        } else {
+            state.equippedItems.insert(itemID)
+        }
+        updateBubbleAudio()
+        saveState()
+    }
+
+    // MARK: - Multi-Pet Adoption & Save/Load (Tamagotchi Play Land Roster)
+
+    func adoptNewFish(name: String, personality: FishPersonality) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalName = trimmed.isEmpty ? "MOPy" : trimmed
+        syncCurrentIntoRoster()
+
+        let newFish = PersistedMopyState(
+            id: UUID(),
+            fishName: finalName,
+            personality: personality,
+            points: max(500, state.points), // Keep your hard-earned aquarium points & decor!
+            hunger: personality.startingHunger,
+            energy: personality.startingEnergy,
+            happiness: personality.startingHappiness,
+            health: 1.0,
+            cleanliness: 1.0,
+            hoursLived: 0,
+            isSleeping: false,
+            temperatureF: 73.0,
+            soundEnabled: state.soundEnabled,
+            unlockAllAccessories: state.unlockAllAccessories,
+            metalCausticsEnabled: state.metalCausticsEnabled,
+            ownedItems: state.ownedItems,
+            equippedItems: state.equippedItems,
+            heartFoodCount: max(2, state.heartFoodCount),
+            medicineCount: max(1, state.medicineCount),
+            waterCleanerCount: max(1, state.waterCleanerCount)
+        )
+        state = newFish
+        savedPets.insert(newFish, at: 0)
+        flakes.removeAll()
+        spawnHearts(count: 5)
+        if let startClip = graph.clipsByID[33] ?? graph.clipsByID[1] {
+            enterClip(startClip, atFrame: startClip.frames.first ?? 1)
+        }
+        statusBanner = "Adopted \(finalName) (\(personality.rawValue))! Welcome to the tank!"
+        saveState()
+    }
+
+    func switchToFish(id: UUID) {
+        guard id != state.id, let target = savedPets.first(where: { $0.id == id }) else { return }
+        syncCurrentIntoRoster()
+        state = target
+        flakes.removeAll()
+        statusBanner = "Welcome back, \(state.fishName)! (Hour \(state.hoursLived))"
+        updateBubbleAudio()
+        saveState()
+    }
+
+    func deleteSavedFish(id: UUID) {
+        guard id != state.id else { return }
+        savedPets.removeAll { $0.id == id }
+        saveState()
+    }
+
+    // MARK: - Tank Interaction, Temperature & Settings
+
     func handleTankClick(normalizedPoint: CGPoint) {
         guard state.health > 0.01 else { return }
+        if state.isSleeping {
+            state.isSleeping = false
+            statusBanner = "You gently woke \(state.fishName) up!"
+            saveState()
+            return
+        }
+
         let now = Date()
         let delta = now.timeIntervalSince(lastClickTime)
         lastClickTime = now
         state.lastInteractionDate = now
 
-        // Fish center in normalized coords (0.5, 0.5) + offset
         let fishCenterX = 0.5 + fishOffset.width / 460.0
         let fishCenterY = 0.5 + fishOffset.height / 360.0
         let dist = hypot(normalizedPoint.x - fishCenterX, normalizedPoint.y - fishCenterY)
 
         if dist < 0.16 {
-            // Clicked directly on the fish -> startled (smoothly route to startle/dart clip)
             if delta < 1.2 {
                 recentRapidClicks += 1
             } else {
                 recentRapidClicks = 1
             }
             pendingStartle = true
-            desiredGoalClipID = 21 // FFRLCLP dart away via bridge frames (no sudden pose teleport!)
+            desiredGoalClipID = 21 // FFRLCLP dart away via bridge frames
             loopRemaining = 1
             if recentRapidClicks >= 4 {
                 state.happiness = max(0.0, state.happiness - 0.12)
@@ -341,15 +887,15 @@ final class MopyFishBrain: ObservableObject {
             )
             manualDriftExpiresAt = now.addingTimeInterval(4.5)
         } else {
-            // Gentle click around the fish -> calm curiosity glide (never mirror-flip!)
             recentRapidClicks = max(0, recentRapidClicks - 1)
             pendingPlayInteract = true
             state.happiness = min(1.0, state.happiness + 0.06)
-            let dx = (normalizedPoint.x - 0.5) * 120.0
-            let dy = (normalizedPoint.y - 0.5) * 85.0
-            swimTargetOffset = CGSize(width: max(-70, min(70, dx)), height: max(-45, min(45, dy)))
-            manualDriftExpiresAt = now.addingTimeInterval(5.0)
-            statusBanner = "\(state.fishName) glides over to say hi!"
+            state.points += 5
+            let dx = (normalizedPoint.x - 0.5) * 140.0
+            let dy = (normalizedPoint.y - 0.5) * 95.0
+            swimTargetOffset = CGSize(width: max(-85, min(85, dx)), height: max(-55, min(55, dy)))
+            manualDriftExpiresAt = now.addingTimeInterval(4.5)
+            statusBanner = "\(state.fishName) glides over to play! (+5 pts)"
         }
         saveState()
     }
@@ -374,16 +920,28 @@ final class MopyFishBrain: ObservableObject {
 
         state.points += amount
         var unlocked: [String] = []
-        if !prevPlant && hasPlant { unlocked.append("Rock & Plant") }
-        if !prevBubbles && hasBubbles { unlocked.append("Air Bubbles & Sound") }
-        if !prevThermo && hasThermometer { unlocked.append("Thermometer & Heater") }
+        if !prevPlant && hasPlant {
+            state.ownedItems.insert("plant")
+            state.equippedItems.insert("plant")
+            unlocked.append("Rock & Plant")
+        }
+        if !prevBubbles && hasBubbles {
+            state.ownedItems.insert("bubbles")
+            state.equippedItems.insert("bubbles")
+            unlocked.append("Air Bubbles & Sound")
+        }
+        if !prevThermo && hasThermometer {
+            state.ownedItems.insert("thermometer")
+            state.equippedItems.insert("thermometer")
+            unlocked.append("Thermometer & Heater")
+        }
         if !prevHeart && hasHeartFood { unlocked.append("Special Heart Food") }
 
         if !unlocked.isEmpty {
             statusBanner = "Unlocked: \(unlocked.joined(separator: ", "))!"
             spawnHearts(count: 4)
         } else {
-            statusBanner = "Earned +\(amount) MOPy points! (Total: \(state.points))"
+            statusBanner = "Earned +\(amount) MOPy points! (Total: \(state.points)) — visit the Store!"
         }
         updateBubbleAudio()
         saveState()
@@ -397,9 +955,13 @@ final class MopyFishBrain: ObservableObject {
 
     func toggleUnlockAll(_ enabled: Bool) {
         state.unlockAllAccessories = enabled
-        statusBanner = enabled
-            ? "All tank accessories unlocked! (Plant, Bubbles, Thermometer & Heart Food)"
-            : "Accessory unlocks returned to MOPy Points progression."
+        if enabled {
+            // Auto-equip all 5 tank decorations so every accessory visibly appears right away!
+            state.equippedItems.formUnion(StoreItem.allDecorIDs)
+            statusBanner = "All tank accessories unlocked & placed! (Plant, Bubbles, Thermo, Shell, Chest & Hearts)"
+        } else {
+            statusBanner = "Returned to Store & MOPy Points progression."
+        }
         updateBubbleAudio()
         saveState()
     }
@@ -412,7 +974,10 @@ final class MopyFishBrain: ObservableObject {
     func bringFishToLife() {
         state.health = 1.0
         state.hunger = 0.85
+        state.energy = 0.85
         state.happiness = 0.80
+        state.cleanliness = 1.0
+        state.isSleeping = false
         state.temperatureF = 73.0
         state.lastFedDate = Date()
         state.lastInteractionDate = Date()
@@ -429,8 +994,8 @@ final class MopyFishBrain: ObservableObject {
     func stepAnimation() {
         tickCount += 1
 
-        // When sluggish/cold, skip every other frame to mimic slow real-fish movement
-        if mood == .sluggish && tickCount % 2 == 0 {
+        // When sluggish/cold or peacefully sleeping, glide at half cadence
+        if (mood == .sluggish || state.isSleeping) && tickCount % 2 == 0 {
             return
         }
 
@@ -439,11 +1004,41 @@ final class MopyFishBrain: ObservableObject {
             bubbleFrameIndex = (bubbleFrameIndex % 8) + 1
         }
 
-        // Animate falling food flakes
+        // Current fish center in normalized tank coordinates (0...1)
+        let fishNormX = 0.5 + fishOffset.width / 460.0
+        let fishNormY = 0.5 + fishOffset.height / 360.0
+
+        // Animate slowly sinking food flakes + active bite detection!
         if !flakes.isEmpty {
+            var eatenIndices: [Int] = []
             for i in flakes.indices {
-                flakes[i].y += 0.012
-                flakes[i].x += sin(Double(tickCount) * 0.25 + Double(i)) * 0.002 + flakes[i].drift
+                flakes[i].age += 1
+                // Gentle, realistic underwater flake drift (stays afloat ~10 seconds so MOPy can chase & eat!)
+                let sinkRate: CGFloat = flakes[i].age < 18 ? 0.0012 : 0.0028
+                flakes[i].y += sinkRate
+                flakes[i].x += sin(Double(tickCount) * 0.18 + Double(i) * 1.1) * 0.0016 + flakes[i].drift * 0.45
+
+                if state.health > 0.01 && !state.isSleeping {
+                    let distToMouth = hypot(flakes[i].x - fishNormX, flakes[i].y - (fishNormY - 0.03))
+                    if distToMouth < 0.135 {
+                        eatenIndices.append(i)
+                    }
+                }
+            }
+
+            if !eatenIndices.isEmpty {
+                for idx in eatenIndices.reversed() {
+                    let eaten = flakes.remove(at: idx)
+                    state.hunger = min(1.0, state.hunger + (eaten.isHeartFood ? 0.16 : 0.10))
+                    state.happiness = min(1.0, state.happiness + (eaten.isHeartFood ? 0.08 : 0.03))
+                    state.energy = max(0.0, state.energy - 0.015)
+                    state.points += eaten.isHeartFood ? 20 : 12
+                    hearts.append(FloatingHeart(x: eaten.x, y: eaten.y, opacity: 0.95))
+                }
+                if flakes.isEmpty {
+                    statusBanner = "\(state.fishName) ate all the food! Full & happy."
+                    saveState()
+                }
             }
             flakes.removeAll { $0.y > 0.92 }
         }
@@ -451,24 +1046,43 @@ final class MopyFishBrain: ObservableObject {
         // Animate floating hearts
         if !hearts.isEmpty {
             for i in hearts.indices {
-                hearts[i].y -= 0.018
-                hearts[i].opacity = max(0, hearts[i].opacity - 0.025)
+                hearts[i].y -= 0.014
+                hearts[i].opacity = max(0, hearts[i].opacity - 0.022)
             }
             hearts.removeAll { $0.opacity <= 0.02 || $0.y < 0.05 }
         }
 
-        // Smooth, organic underwater buoyancy sway (no sudden target jerks!)
+        // Smooth, organic underwater swimming & active food-chasing steering
         let t = CACurrentMediaTime() - startTime
+        var easing: CGFloat = 0.035
+
         if state.health <= 0.01 {
             swimTargetOffset = CGSize(width: 0, height: -110)
+        } else if state.isSleeping {
+            // Calm low moonlight hover
+            swimTargetOffset = CGSize(
+                width: sin(t * 0.18) * 12.0,
+                height: 36.0 + cos(t * 0.22) * 6.0
+            )
+            easing = 0.02
+        } else if !flakes.isEmpty {
+            // Actively steer toward the nearest delicious food flake!
+            let targetFlake = flakes.min(by: {
+                hypot($0.x - fishNormX, $0.y - fishNormY) < hypot($1.x - fishNormX, $1.y - fishNormY)
+            })!
+            let tx = max(-155.0, min(155.0, (targetFlake.x - 0.5) * 440.0))
+            let ty = max(-125.0, min(105.0, (targetFlake.y - 0.47) * 340.0))
+            swimTargetOffset = CGSize(width: tx, height: ty)
+            easing = 0.075
         } else if Date() > manualDriftExpiresAt {
             swimTargetOffset = CGSize(
-                width: sin(t * 0.36) * 26.0 + sin(t * 0.17) * 14.0,
+                width: sin(t * 0.36) * 28.0 + sin(t * 0.17) * 14.0,
                 height: cos(t * 0.28) * 16.0 + sin(t * 0.51) * 6.0
             )
         }
-        fishOffset.width += (swimTargetOffset.width - fishOffset.width) * 0.035
-        fishOffset.height += (swimTargetOffset.height - fishOffset.height) * 0.035
+
+        fishOffset.width += (swimTargetOffset.width - fishOffset.width) * easing
+        fishOffset.height += (swimTargetOffset.height - fishOffset.height) * easing
 
         guard let clip = currentClip, !clip.frames.isEmpty else { return }
 
@@ -485,7 +1099,6 @@ final class MopyFishBrain: ObservableObject {
 
         frameCursor += 1
         if frameCursor >= clip.frames.count {
-            // First try an exact bridge link from the final frame
             if let chosen = chooseTransition(from: clip, atFrame: frameNum),
                let nextClip = graph.clipsByID[chosen.targetClipID] {
                 enterClip(nextClip, atFrame: chosen.entryFrame)
@@ -494,7 +1107,6 @@ final class MopyFishBrain: ObservableObject {
             if loopRemaining > 1 {
                 loopRemaining -= 1
             }
-            // Seamless loop: skip duplicate endpoint frame on palindrome clips to eliminate micro-stutter
             if clip.frames.count > 1 && clip.frames.first == clip.frames.last {
                 frameCursor = 1
             } else {
@@ -524,7 +1136,6 @@ final class MopyFishBrain: ObservableObject {
             desiredGoalClipID = nil
         }
 
-        // If routing toward a goal clip, don't linger in intermediate clips
         if desiredGoalClipID != nil {
             loopRemaining = 1
         } else {
@@ -534,7 +1145,6 @@ final class MopyFishBrain: ObservableObject {
         }
 
         if let idx = clip.frames.firstIndex(of: entryFrame) {
-            // Advance 1 step past an identical bridge frame so we don't double-hold the seam frame
             if entryFrame == currentFrameNumber && idx + 1 < clip.frames.count {
                 frameCursor = idx + 1
             } else {
@@ -553,7 +1163,7 @@ final class MopyFishBrain: ObservableObject {
         let exitMatches = clip.links.filter { $0.exitFrame == frameNum }
         guard !exitMatches.isEmpty else { return nil }
 
-        // 1. If we have an active goal (e.g. Feed or Startle), follow the exact shortest pose-matched bridge path!
+        // 1. Follow exact shortest pose-matched bridge path when routing toward a goal clip
         if let goalID = desiredGoalClipID {
             if let direct = exitMatches.first(where: { $0.targetClipID == goalID }) {
                 pendingFeedRequest = false
@@ -565,19 +1175,22 @@ final class MopyFishBrain: ObservableObject {
                 if let stepLink = exitMatches.first(where: { $0.targetClipID == nextStep }) {
                     return stepLink
                 }
-                // Wait for the exact pose-matched exitFrame leading toward our goal instead of detouring
                 return nil
             } else {
-                // Goal is unreachable from this clip; release goal so normal organic behavior resumes
                 desiredGoalClipID = nil
             }
+        }
+
+        // While sleeping, stay in calm idle hover loop (Clip 1)
+        if state.isSleeping && clip.id == 1 {
+            return nil
         }
 
         // 2. Otherwise pick naturally based on current mood & interaction flags
         let moodInt: Int
         switch mood {
         case .sulking, .startled, .sick, .deceased: moodInt = 0
-        case .content, .hungry, .sluggish: moodInt = 1
+        case .content, .hungry, .sluggish, .sleepy, .sleeping: moodInt = 1
         case .happy, .playful: moodInt = 2
         }
 
@@ -600,16 +1213,34 @@ final class MopyFishBrain: ObservableObject {
     }
 
     private func stepSimulation() {
-        // Gentle real-time progression: slight hunger & cooling drift over long idle periods
-        state.hunger = max(0.0, state.hunger - 0.00025)
+        guard state.health > 0.01 else { return }
+
+        if state.isSleeping {
+            // Peaceful nap recharges energy smoothly (~6% per second -> full rest in ~15 seconds)
+            state.energy = min(1.0, state.energy + 0.06)
+            if state.energy >= 0.999 {
+                state.energy = 1.0
+                state.happiness = max(0.0, state.happiness - 0.05)
+                state.isSleeping = false
+                state.points += 20
+                statusBanner = "\(state.fishName) finished napping and is 100% rested! (+20 pts)"
+                saveState()
+            }
+        } else {
+            // Gentle real-time virtual pet vitals drift
+            state.hunger = max(0.0, state.hunger - 0.00045)
+            state.energy = max(0.0, state.energy - 0.00035)
+            state.cleanliness = max(0.0, state.cleanliness - 0.00018)
+        }
+
         if state.temperatureF > 66.0 && tickCount % 90 == 0 {
             state.temperatureF = max(66.0, state.temperatureF - 0.2)
         }
         if recentRapidClicks > 0 && Date().timeIntervalSince(lastClickTime) > 5.0 {
             recentRapidClicks = max(0, recentRapidClicks - 1)
         }
-        // Gradual passive MOPy points reward just like the original timed unlock progression
-        if tickCount % 20 == 0 && state.health > 0.01 {
+        // Gradual passive MOPy points reward for active pet care
+        if tickCount % 20 == 0 {
             state.points += 5
             updateBubbleAudio()
             saveState()
@@ -673,13 +1304,14 @@ final class MopyFishBrain: ObservableObject {
     }
 
     private func spawnFlakes(isHeartFood: Bool) {
-        let count = isHeartFood ? 8 : 10
-        for _ in 0..<count {
+        let count = isHeartFood ? 7 : 8
+        for i in 0..<count {
+            let spreadX = 0.28 + (CGFloat(i) / CGFloat(max(1, count - 1))) * 0.44 + CGFloat.random(in: -0.04...0.04)
             flakes.append(FoodFlake(
-                x: CGFloat.random(in: 0.25...0.75),
-                y: CGFloat.random(in: 0.04...0.14),
-                drift: CGFloat.random(in: -0.002...0.002),
-                size: CGFloat.random(in: 6...11),
+                x: max(0.16, min(0.84, spreadX)),
+                y: CGFloat.random(in: 0.08...0.16),
+                drift: CGFloat.random(in: -0.0015...0.0015),
+                size: CGFloat.random(in: 8...13),
                 isHeartFood: isHeartFood
             ))
         }
@@ -695,9 +1327,21 @@ final class MopyFishBrain: ObservableObject {
         }
     }
 
-    private func saveState() {
+    private func syncCurrentIntoRoster() {
+        if let idx = savedPets.firstIndex(where: { $0.id == state.id }) {
+            savedPets[idx] = state
+        } else {
+            savedPets.insert(state, at: 0)
+        }
+    }
+
+    func saveState() {
+        syncCurrentIntoRoster()
         if let data = try? JSONEncoder().encode(state) {
             UserDefaults.standard.set(data, forKey: defaultsKey)
+        }
+        if let rosterData = try? JSONEncoder().encode(savedPets) {
+            UserDefaults.standard.set(rosterData, forKey: rosterDefaultsKey)
         }
     }
 

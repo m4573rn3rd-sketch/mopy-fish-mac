@@ -8,6 +8,9 @@ struct WaterUniforms {
     float2 rippleCenter;   // normalized 0..1 (top-left origin)
     float rippleAge;       // seconds since click; < 0 means inactive
     float temperatureNorm; // -1 cold .. 0 ideal .. +1 warm
+    float nightAmount;     // 0 = daytime tank, 1 = moonlit sleep mode
+    float cleanliness;     // 1 = crystal clear, 0 = murky algae tint
+    float2 _pad;
 };
 
 struct SpriteUniforms {
@@ -126,19 +129,33 @@ fragment float4 waterBackdropFragment(BackdropOut in [[stage_in]],
     float3 col = mix(topColor, midColor, smoothstep(0.0, 0.55, uv.y));
     col = mix(col, botColor, smoothstep(0.45, 1.0, uv.y));
 
+    // Subtle murky green tint if tank needs cleaning
+    float murk = clamp(1.0 - u.cleanliness, 0.0, 1.0);
+    if (murk > 0.05) {
+        col = mix(col, col * float3(0.75, 1.12, 0.72) + float3(0.01, 0.045, 0.015), murk * 0.55);
+    }
+
+    // Peaceful moonlit night tank during Nap Time
+    if (u.nightAmount > 0.01) {
+        float3 nightCol = col * float3(0.32, 0.42, 0.68) + float3(0.004, 0.008, 0.025);
+        col = mix(col, nightCol, u.nightAmount);
+    }
+
     if (u.causticsEnabled > 0.5) {
-        // Slanted underwater light shafts ("god rays") from top surface
+        // Slanted underwater light shafts ("god rays" by day, soft moonlight shafts at night)
         float rayCoord = uv.x * 5.5 - uv.y * 1.4;
         float ray1 = pow(max(0.0, sin(rayCoord * 2.1 + u.time * 0.45)), 5.0);
         float ray2 = pow(max(0.0, sin(rayCoord * 3.7 - u.time * 0.32 + 1.3)), 6.0);
         float rays = (ray1 * 0.65 + ray2 * 0.45) * exp(-uv.y * 2.2);
-        col += float3(0.08, 0.26, 0.36) * rays * 0.55;
+        float3 rayTint = mix(float3(0.08, 0.26, 0.36), float3(0.08, 0.14, 0.28), u.nightAmount);
+        col += rayTint * rays * mix(0.55, 0.30, u.nightAmount);
 
         // Animated caustic light web
         float c1 = causticPattern(uv + float2(u.time * 0.012, 0.0), u.time * 0.85);
         float c2 = causticPattern(uv * 1.35 - float2(0.0, u.time * 0.01), u.time * 0.62);
         float caust = (c1 * 0.65 + c2 * 0.45) * (1.0 - uv.y * 0.55);
-        col += float3(0.06, 0.24, 0.32) * caust * 0.48;
+        float3 caustTint = mix(float3(0.06, 0.24, 0.32), float3(0.05, 0.10, 0.22), u.nightAmount);
+        col += caustTint * caust * mix(0.48, 0.22, u.nightAmount);
     }
 
     // Highlight ring on active click ripple

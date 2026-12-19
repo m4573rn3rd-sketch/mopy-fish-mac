@@ -19,14 +19,14 @@ struct MopyFishApp: App {
     var body: some Scene {
         WindowGroup("MOPy Fish") {
             AquariumView(brain: brain)
-                .frame(minWidth: 560, minHeight: 440)
+                .frame(minWidth: 720, minHeight: 480)
         }
-        .defaultSize(width: 680, height: 540)
+        .defaultSize(width: 820, height: 580)
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("About \(MopyMetadata.appName)") {
                     let credits = NSMutableAttributedString(
-                        string: "macOS Swift Rebuild by \(MopyMetadata.developerName)\nEmail: \(MopyMetadata.developerEmail)\n\(MopyMetadata.repositoryURL)\n\nBuilt natively in SwiftUI using the original 662 photographed Parrot Fish frames and REALsync state graph.",
+                        string: "macOS Swift & Metal Virtual Pet by \(MopyMetadata.developerName)\nEmail: \(MopyMetadata.developerEmail)\n\(MopyMetadata.repositoryURL)\n\nBuilt natively in SwiftUI & Apple Metal using 662 GIMP-enhanced Parrot Fish frames, REALsync bridge routing, Aquarium Store, and Tamagotchi virtual pet care.",
                         attributes: [
                             .font: NSFont.systemFont(ofSize: 11),
                             .foregroundColor: NSColor.secondaryLabelColor
@@ -41,11 +41,40 @@ struct MopyFishApp: App {
                 }
             }
 
-            CommandGroup(after: .newItem) {
+            CommandMenu("Pet Care") {
                 Button("Feed Fish") {
                     brain.feedRegular()
                 }
                 .keyboardShortcut("f", modifiers: .command)
+
+                Button("Play with Fish") {
+                    brain.playWithFish()
+                }
+                .keyboardShortcut("p", modifiers: .command)
+
+                Button(brain.state.isSleeping ? "Wake Fish" : "Sleep / Nap Time") {
+                    brain.toggleSleep()
+                }
+                .keyboardShortcut("l", modifiers: .command)
+
+                Button("Advance +1 Hour") {
+                    brain.advanceOneHour()
+                }
+                .keyboardShortcut("h", modifiers: .command)
+
+                Divider()
+
+                Button("Open Aquarium Store") {
+                    NotificationCenter.default.post(name: .mopyOpenStore, object: nil)
+                }
+                .keyboardShortcut("b", modifiers: .command)
+
+                Button("Adopt / Switch Pets") {
+                    NotificationCenter.default.post(name: .mopyOpenPets, object: nil)
+                }
+                .keyboardShortcut("t", modifiers: .command)
+
+                Divider()
 
                 Button("Toggle Bubble Sound") {
                     brain.toggleSound()
