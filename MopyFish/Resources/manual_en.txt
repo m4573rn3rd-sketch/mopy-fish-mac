@@ -1,0 +1,112 @@
+<OVERVIEW>
+WARNING Your MOPy fish is not a toy.<BR><BR>
+It is a pet fish that has been developed to mimic the behavior of a real Parrot Fish.  It has taken many thousands of man hours to build the artificial brain that will ensure your fish behaves just like our two real fish (Spike & Reef) that we used to model the MOPy fish on.<BR><BR>
+We hope you will find owning this pet fish both relaxing and fun and ask that you remember to feed it every day.<BR><BR>
+The full scientific name for the MOPy fish is Piscenus Mopei Floataneus.  It is a strikingly beautiful species which thrives on interaction.  Charactarised for its cheerful nature and its calming effect on stressed humans, its natural habitat is a special aquarium on the PC, where it lives, feeds, plays and sulks.<BR><BR>
+Your MOPy fish will develop its unique personality from the way you treat it.  If you feed it regularly and play with it, you will be the lucky owner of a fish with a happy disposition.  A fish that is healthy and pleased to see you each day.<BR><BR>
+If, however, you annoy your fish, it may show aggression, sulk and develop SFA - Serious Fish Attitude.  As with natural fish, if it is neglected it will fall ill and die, simply floating to the top of the aquarium.<BR><BR><BR>
+Developer's tips & tricks<BR><BR>
+To interact with your fish, use the mouse to click on and around the fish.<BR><BR>
+Beware though, if you startle your fish (by clicking on it) you may find that your fish darts away and hides.<BR><BR>
+Feeding is usually a good way of winning your fish round if you find it sulking or agitated.<BR><BR>
+Sometimes your fish may need some exercise.  By clicking very quickly on it, you can chase your fish around the tank.  Don't over do it though, or your fish may become traumatized and start acting strangely.  If this happens you must leave your fish alone to settle down, otherwise the condition could be aggravated and last for days.<BR><BR>
+For more information and further tips and tricks for your MOPy fish, visit the HP web site http://www.hp.com/go/fish<BR><BR>
+<BR><BR>
+<END>
+<44>Information<END>
+<1>MOPy points<END>
+<2>Current total  ^ points<END>
+<4>Your MOPy Fish<END>
+<5>MOPy points<END>
+<6>Feeding<END>
+<7>Caring for your fish<END>
+<8>Why MOPy<END>
+<9>The Developer<END>
+<10>MOPy points<END>
+<11>Feeding<END>
+<12>Caring for your Fish<END>
+<13>Your MOPy Fish<END>
+<14>Why MOPy<END>
+<15>The Developer<END>
+<GB>
+Commissioned to produce the MOPy fish exclusively for Hewlett-Packard, Global Beach is the world leader in the development of artificial intelligent life forms and Virtual Creatures® for the PC.<BR><BR>
+I1 
+<BR> <BR>
+<BR> <BR>
+<BR> <BR>
+http://www.virtualcreatures.com          http://www.globalbeach.com<BR><BR>
+How the program was made<BR><BR>
+The natural fish is a Parrot Fish (hoplachus psitticus) that was photographed over 1 million times to provide its realistic look.  Using REALsync® video technology, developed specifically for internet and floppy disk dissemination, an infinite number of variations to the behaviour pattern of your fish can be squeezed into a small program.<BR><BR>
+To allow the fish to develop a memory and uniquely react to the way that you look after it, we developed an Artificial Intelligent brain, to give it the life-like swimming actions and personality traits that are found in real Parrot fish.<BR><BR>
+Global Beach ®  REALsync ®  and Virtual Creatures ®  are all trademarks of Global Beach Ltd  <BR>
+<BR> <BR>
+<END>
+<PRINTED>
+The printed page is what brings your hard-thought ideas into the world to share with others - clients, your boss, colleagues.  Why show them anything less than the best?  The only thing as sharp as an original printout is another original printout.  So why not have an original for everybody, every time?  MOPy.  It means producing Multiple Original Printouts.  You already know how clear and sharp the originals from a Hewlett-Packard LaserJet are, so why settle for anything less?<BR><BR>
+*MOPying is productive<BR><BR>
+*MOPying saves money, because it saves you unproductive trips and queuing in line<BR><BR>
+*MOPying makes you more efficient, leaving you time to concentrate on key tasks<BR><BR>
+Colour catches the eye.  Studies show that 40% more people will read your document if it's in colour, and its addition can actually increase the speed of accuracy with which people understand what you print.  You don't need to be a graphics expert to be clever with colour, just spend as long as you like getting it right.<BR><BR>
+Each HP Colour cartridge, ink formula and paper or film is the unique result of substantial research and development aimed at a single goal: to produce supplies that interact precisely with your HP printer to produce clear, sharp results every time.<BR><BR>
+As a reminder to always have you and your output look the best, Hewlett-Packard have developed the MOPy fish.  As your day-to-day desktop companion, your MOPy fish will serve as a reminder for you to always have a clear and sharp output - in black & white and colour.<BR><BR>
+MOPy.  Look good.  Get Noticed.  Be "Original".<BR><BR>
+<BR> <BR>
+<BR> <BR>
+<END>
+<ACCESSORIES>
+Reward your MOPy fish by enhancing its habitat<BR><BR>
+I4  Rock and plant  800 points<BR><BR>
+I5  Air bubbles  1600 points<BR><BR>
+I6  Thermometer  2400 points<BR><BR>
+I7  Aphrodisiac fish food  3200 points<BR><BR>
+(Aphrodisiac fish food obtainable only by down loading from http://www.hp.com/go/fish)<BR><BR>
+<BR><BR>
+You can add these accessories to your aquarium by collecting MOPy (multiple original printouts) points.<BR><BR>
+You accumulate MOPy points every time you send a document to print multiple originals, (more than one copy of the same document).  Every time you MOPy you earn 20 MOPy points.  Each time you have MOPied, your new accumulated total will appear by the treasure chest at the top of this screen.<BR><BR> 
+The first three accessories will appear automatically over time, but MOPying accelerates the time scale.  The more you MOPy the faster you will be rewarded with a better looking aquarium for your fish to enjoy.  And, if you print/MOPy in colour you earn double points.<BR><BR>
+The rock and plant is your first reward.  This will be greatly appreciated by your fish, as they provide a hiding place and privacy for those little fish indiscretions!<BR><BR>
+Healthy fish need their water oxygenated, and air bubbles will appear next.  If you have your fish installed on a multimedia PC with a sound card and speakers, you will hear the soothing sound of bubbles rising in your tank.<BR><BR>
+The thermometer enables you to gauge and adjust the water temperature. The fish thrives best in a temperature of between 70° and 75° F (20° to 25° C ).  If you don't look in on your fish very often, you may find that the water temperature drops, with the result that your fish will become slow and sluggish.<BR><BR>
+To adjust the water temperature click on the plus or minus control to raise or lower the water temperature.  <BR><BR>
+There is only one place you can obtain the special aphrodisiac fish food.   Go to the Internet and visit http://www.hp.com/go/fish.<BR><BR>When you deposit your 3200 MOPy points, you can download the food that makes your MOPy fish so affectionate that it rewards you with a kiss, leaving its lip marks on your screen.  When your supply runs out, you need 400 MOPy points to obtain more of this special food.<BR><BR>
+<BR><BR><BR><BR>
+<END>
+<FEEDING>
+To feed your fish, click on the fish food container at the bottom of the screen.<BR><BR>
+Just like a natural pet, the MOPy fish needs to be cared for and nurtured.  Regular feeding will ensure that your fish thrives.  This species is happiest when fed once a day, and it will start to remember when it is feeding time by waiting with its nose pressed up against the glass . If not fed for 5 days it gets agitated and after 6-10 days it starts to sulk.<BR><BR>
+If you neglect your fish, it gradually becomes sluggish and falls sick.  After two weeks it will die and float to the top of the tank.<BR><BR>
+<BR>
+If your fish should die, it will lose its memory and of course all its MOPy points.  To bring your fish back to life, click the configure icon in the fish program group or folder and select the button "bring fish to life".
+<BR> <BR>
+<BR> <BR>
+I7Congratulations - you have now collected over 3200 MOPy points!<BR> <BR>
+Now you can get your MOPy fish some special aphrodisiac fish food by visiting the HP internet site.
+<BR>
+I8  Aphrodisiac fish food 3200 points<BR>
+When you visit the internet site, you will need to enter your password number which will allow you to down load 1 container of aphrodisiac fish food.<BR>
+By giving your MOPy fish this special tonic, you will encourage him to become super friendly and perform crazy tricks before coming up to blow you a kiss !<BR>
+<BR>
+This is your private password =@# <BR>
+<BR>
+Don't wait, visit - http://www.hp.com/go/fish  today.<BR><BR>
+<BR> <BR>
+<END>
+<CARING> 
+The MOPy fish is alive and sensitive and you should, therefore, care for it just as you would a natural fish.  If you don't interact with it, it will not become friendly, and you'll find that it sulks if you don't pay attention to it within an hour of turning on your PC.<BR><BR>
+Although it will usually respond to you (mouse clicks), there may be times when it gets bored and refuses to play, but that's fish for you!  If you aggravate or frighten it, it will chase round the tank faster, and as a result become annoyed and aggressive - and can even end up as a neurotic fish.<BR><BR>
+Contrary to popular belief, this species does have a memory span.  It will remember how it has been treated over the past 7 days, and develop a behaviour pattern accordingly.<BR><BR>
+<BR> <BR>
+<END>
+
+
+
+
+
+
+
+
+
+
+
+
+     

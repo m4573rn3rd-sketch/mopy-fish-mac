@@ -1,0 +1,373 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		M10000010000000000000001 /* MopyFishApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000010000000000000001 /* MopyFishApp.swift */; };
+		M10000020000000000000001 /* MopyDataParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000020000000000000001 /* MopyDataParser.swift */; };
+		M10000030000000000000001 /* MopyFishBrain.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000030000000000000001 /* MopyFishBrain.swift */; };
+		M10000040000000000000001 /* AquariumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000040000000000000001 /* AquariumView.swift */; };
+		M10000050000000000000001 /* MetalAquariumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000060000000000000001 /* MetalAquariumView.swift */; };
+		M10000100000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = M20000100000000000000001 /* Assets.xcassets */; };
+		M10000160000000000000001 /* AquariumShaders.metal in Resources */ = {isa = PBXBuildFile; fileRef = M20000160000000000000001 /* AquariumShaders.metal */; };
+		M10000110000000000000001 /* frames in Resources */ = {isa = PBXBuildFile; fileRef = M20000110000000000000001 /* frames */; };
+		M10000120000000000000001 /* sprites in Resources */ = {isa = PBXBuildFile; fileRef = M20000120000000000000001 /* sprites */; };
+		M10000130000000000000001 /* mopyfish.dat in Resources */ = {isa = PBXBuildFile; fileRef = M20000130000000000000001 /* mopyfish.dat */; };
+		M10000140000000000000001 /* bubbles.wav in Resources */ = {isa = PBXBuildFile; fileRef = M20000140000000000000001 /* bubbles.wav */; };
+		M10000150000000000000001 /* manual_en.txt in Resources */ = {isa = PBXBuildFile; fileRef = M20000150000000000000001 /* manual_en.txt */; };
+
+		T10000020000000000000001 /* MopyDataParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000020000000000000001 /* MopyDataParser.swift */; };
+		T10000030000000000000001 /* MopyFishBrain.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000030000000000000001 /* MopyFishBrain.swift */; };
+		T10000050000000000000001 /* MetalAquariumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = M20000060000000000000001 /* MetalAquariumView.swift */; };
+		T10000040000000000000001 /* MopyFishTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = T20000010000000000000001 /* MopyFishTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		M20000000000000000000001 /* MopyFish.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MopyFish.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		M20000010000000000000001 /* MopyFishApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MopyFishApp.swift; sourceTree = "<group>"; };
+		M20000020000000000000001 /* MopyDataParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MopyDataParser.swift; sourceTree = "<group>"; };
+		M20000030000000000000001 /* MopyFishBrain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MopyFishBrain.swift; sourceTree = "<group>"; };
+		M20000040000000000000001 /* AquariumView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquariumView.swift; sourceTree = "<group>"; };
+		M20000060000000000000001 /* MetalAquariumView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalAquariumView.swift; sourceTree = "<group>"; };
+		M20000160000000000000001 /* AquariumShaders.metal */ = {isa = PBXFileReference; lastKnownFileType = text; path = AquariumShaders.metal; sourceTree = "<group>"; };
+		M20000050000000000000001 /* MopyFish.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MopyFish.entitlements; sourceTree = "<group>"; };
+		M20000100000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		M20000110000000000000001 /* frames */ = {isa = PBXFileReference; lastKnownFileType = folder; path = frames; sourceTree = "<group>"; };
+		M20000120000000000000001 /* sprites */ = {isa = PBXFileReference; lastKnownFileType = folder; path = sprites; sourceTree = "<group>"; };
+		M20000130000000000000001 /* mopyfish.dat */ = {isa = PBXFileReference; lastKnownFileType = text; path = mopyfish.dat; sourceTree = "<group>"; };
+		M20000140000000000000001 /* bubbles.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = bubbles.wav; sourceTree = "<group>"; };
+		M20000150000000000000001 /* manual_en.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = manual_en.txt; sourceTree = "<group>"; };
+		M20000200000000000000001 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		T20000000000000000000001 /* MopyFishTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MopyFishTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		T20000010000000000000001 /* MopyFishTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MopyFishTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		M40000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		T40000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		M50000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				M50000020000000000000001 /* MopyFish */,
+				T50000020000000000000001 /* MopyFishTests */,
+				M20000200000000000000001 /* README.md */,
+				M50000030000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		M50000020000000000000001 /* MopyFish */ = {
+			isa = PBXGroup;
+			children = (
+				M20000010000000000000001 /* MopyFishApp.swift */,
+				M20000020000000000000001 /* MopyDataParser.swift */,
+				M20000030000000000000001 /* MopyFishBrain.swift */,
+				M20000040000000000000001 /* AquariumView.swift */,
+				M20000060000000000000001 /* MetalAquariumView.swift */,
+				M20000160000000000000001 /* AquariumShaders.metal */,
+				M20000100000000000000001 /* Assets.xcassets */,
+				M50000040000000000000001 /* Resources */,
+				M20000050000000000000001 /* MopyFish.entitlements */,
+			);
+			path = MopyFish;
+			sourceTree = "<group>";
+		};
+		M50000040000000000000001 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				M20000110000000000000001 /* frames */,
+				M20000120000000000000001 /* sprites */,
+				M20000130000000000000001 /* mopyfish.dat */,
+				M20000140000000000000001 /* bubbles.wav */,
+				M20000150000000000000001 /* manual_en.txt */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		T50000020000000000000001 /* MopyFishTests */ = {
+			isa = PBXGroup;
+			children = (
+				T20000010000000000000001 /* MopyFishTests.swift */,
+			);
+			path = MopyFishTests;
+			sourceTree = "<group>";
+		};
+		M50000030000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				M20000000000000000000001 /* MopyFish.app */,
+				T20000000000000000000001 /* MopyFishTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		M60000010000000000000001 /* MopyFish */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = M90000020000000000000001 /* Build configuration list for PBXNativeTarget "MopyFish" */;
+			buildPhases = (
+				M70000010000000000000001 /* Sources */,
+				M40000010000000000000001 /* Frameworks */,
+				M80000020000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MopyFish;
+			productName = MopyFish;
+			productReference = M20000000000000000000001 /* MopyFish.app */;
+			productType = "com.apple.product-type.application";
+		};
+		T60000010000000000000001 /* MopyFishTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = T90000020000000000000001 /* Build configuration list for PBXNativeTarget "MopyFishTests" */;
+			buildPhases = (
+				T70000010000000000000001 /* Sources */,
+				T40000010000000000000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MopyFishTests;
+			productName = MopyFishTests;
+			productReference = T20000000000000000000001 /* MopyFishTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		M80000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					M60000010000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					T60000010000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = M90000010000000000000001 /* Build configuration list for PBXProject "MopyFish" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = M50000010000000000000001;
+			productRefGroup = M50000030000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				M60000010000000000000001 /* MopyFish */,
+				T60000010000000000000001 /* MopyFishTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		M80000020000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				M10000100000000000000001 /* Assets.xcassets in Resources */,
+				M10000160000000000000001 /* AquariumShaders.metal in Resources */,
+				M10000110000000000000001 /* frames in Resources */,
+				M10000120000000000000001 /* sprites in Resources */,
+				M10000130000000000000001 /* mopyfish.dat in Resources */,
+				M10000140000000000000001 /* bubbles.wav in Resources */,
+				M10000150000000000000001 /* manual_en.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		M70000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				M10000010000000000000001 /* MopyFishApp.swift in Sources */,
+				M10000020000000000000001 /* MopyDataParser.swift in Sources */,
+				M10000030000000000000001 /* MopyFishBrain.swift in Sources */,
+				M10000040000000000000001 /* AquariumView.swift in Sources */,
+				M10000050000000000000001 /* MetalAquariumView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		T70000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				T10000020000000000000001 /* MopyDataParser.swift in Sources */,
+				T10000030000000000000001 /* MopyFishBrain.swift in Sources */,
+				T10000050000000000000001 /* MetalAquariumView.swift in Sources */,
+				T10000040000000000000001 /* MopyFishTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		MA0000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		MA0000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		MA0000030000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = MopyFish/MopyFish.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "MOPy Fish";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Brandon McClain (m4573rn3rd@gmail.com)";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.m4573rn3rd.MopyFish";
+				PRODUCT_NAME = MopyFish;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		MA0000040000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = MopyFish/MopyFish.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "MOPy Fish";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Brandon McClain (m4573rn3rd@gmail.com)";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.m4573rn3rd.MopyFish";
+				PRODUCT_NAME = MopyFish;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		TA0000030000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.m4573rn3rd.MopyFishTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		TA0000040000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.m4573rn3rd.MopyFishTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		M90000010000000000000001 /* Build configuration list for PBXProject "MopyFish" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				MA0000010000000000000001 /* Debug */,
+				MA0000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		M90000020000000000000001 /* Build configuration list for PBXNativeTarget "MopyFish" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				MA0000030000000000000001 /* Debug */,
+				MA0000040000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		T90000020000000000000001 /* Build configuration list for PBXNativeTarget "MopyFishTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				TA0000030000000000000001 /* Debug */,
+				TA0000040000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = M80000010000000000000001 /* Project object */;
+}
