@@ -1,21 +1,51 @@
 import AppKit
+import Combine
 import SceneKit
 import SwiftUI
 
 /// Transparent Metal-backed SCNView that lets all mouse clicks pass straight through to the Metal aquarium below.
 final class PassthroughAquariumSCNView: SCNView {
+    override var isOpaque: Bool { false }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         nil
     }
 }
 
+/// Thread-safe snapshot copied on `@MainActor` and read lock-safely on SceneKit's background render thread.
+struct Fish3DRenderSnapshot: Sendable {
+    struct MateSnapshot: Sendable {
+        let id: UUID
+        let hueDegrees: Float
+        let saturationScale: Float
+        let scale: Float
+        let depthLayer: Float
+        let offsetX: Float
+        let offsetY: Float
+    }
+
+    var offsetX: Float = 0
+    var offsetY: Float = 0
+    var hueDegrees: Float = 0
+    var saturationScale: Float = 1
+    var isSleeping: Bool = false
+    var isDead: Bool = false
+    var hasFlakes: Bool = false
+    var tankmates: [MateSnapshot] = []
+}
+
 /// Live native 4K+ Metal-backed 3D renderer for the Blender-sculpted Parrot Fish & tankmates.
 final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
-    private weak var brain: MopyFishBrain?
     private let scene = SCNScene()
     private let prototypeNode: SCNNode?
     private let keyLightNode = SCNNode()
     private let rimLightNode = SCNNode()
+
+    private let snapshotLock = NSLock()
+    private var latestSnapshot = Fish3DRenderSnapshot()
+    private var cancellables = Set<AnyCancellable>()
+    private var syncTimer: Timer?
+    private weak var observedBrain: MopyFishBrain?
 
     private final class Fish3DInstance {
         let rootNode: SCNNode
@@ -25,7 +55,7 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         let pecRNode: SCNNode?
         let colorableMaterials: [SCNMaterial]
         var smoothPos = SIMD3<Float>(0, 0, 0)
-        var smoothYaw: Float = 0.0
+        var smoothYaw: Float = -0.22
         var smoothPitch: Float = 0.0
         var lastHue: Float = -999
         var lastSat: Float = -999
@@ -56,17 +86,17 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
     private var heroFish: Fish3DInstance?
     private var tankmateNodes: [UUID: Fish3DInstance] = [:]
 
-    /// Metal/SceneKit fragment modifier that rotates hue & saturation on the 3D PBR scales/fins while preserving eyes & shading.
+    /// SceneKit fragment shader modifier (standard SceneKit GLSL/Metal syntax) for live HSV hue & saturation morphing.
     private static let hsvShaderModifier = """
     #pragma arguments
     float mopyHueRad;
     float mopySatScale;
     #pragma body
-    float3 _c = _output.color.rgb;
-    float _luma = dot(_c, float3(0.299, 0.587, 0.114));
-    _c = mix(float3(_luma), _c, mopySatScale);
+    vec3 _c = _output.color.rgb;
+    float _luma = dot(_c, vec3(0.299, 0.587, 0.114));
+    _c = mix(vec3(_luma), _c, mopySatScale);
     if (abs(mopyHueRad) > 0.001) {
-        float3 _k = float3(0.57735027, 0.57735027, 0.57735027);
+        vec3 _k = vec3(0.57735027, 0.57735027, 0.57735027);
         float _ca = cos(mopyHueRad);
         float _sa = sin(mopyHueRad);
         _c = _c * _ca + cross(_k, _c) * _sa + _k * dot(_k, _c) * (1.0 - _ca);
@@ -74,14 +104,78 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
     _output.color.rgb = clamp(_c, 0.0, 1.0);
     """
 
+    @MainActor
     init(brain: MopyFishBrain, bundle: Bundle = .main) {
-        self.brain = brain
+        self.observedBrain = brain
         self.prototypeNode = Self.loadBlenderFishPrototype(in: bundle)
         super.init()
         setupScene()
+        captureSnapshotFromMainActor(brain: brain)
+
+        // Keep the thread-safe snapshot fresh from @MainActor whenever brain publishes or on a light 30 Hz sync
+        brain.objectWillChange
+            .sink { [weak self, weak brain] _ in
+                guard let self, let brain else { return }
+                DispatchQueue.main.async {
+                    self.captureSnapshotFromMainActor(brain: brain)
+                }
+            }
+            .store(in: &cancellables)
+
+        syncTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self, weak brain] _ in
+            guard let self, let brain else { return }
+            Task { @MainActor in
+                self.captureSnapshotFromMainActor(brain: brain)
+            }
+        }
     }
 
+    deinit {
+        syncTimer?.invalidate()
+    }
+
+    @MainActor
+    func captureSnapshotFromMainActor(brain: MopyFishBrain) {
+        let mates = brain.tankmateSnapshots.map {
+            Fish3DRenderSnapshot.MateSnapshot(
+                id: $0.id,
+                hueDegrees: $0.hueDegrees,
+                saturationScale: $0.saturationScale,
+                scale: $0.scale,
+                depthLayer: $0.depthLayer,
+                offsetX: Float($0.offset.width),
+                offsetY: Float($0.offset.height)
+            )
+        }
+        let next = Fish3DRenderSnapshot(
+            offsetX: Float(brain.fishOffset.width),
+            offsetY: Float(brain.fishOffset.height),
+            hueDegrees: Float(brain.state.fishHueDegrees),
+            saturationScale: Float(brain.state.fishSaturation),
+            isSleeping: brain.state.isSleeping,
+            isDead: brain.state.health <= 0.01,
+            hasFlakes: !brain.flakes.isEmpty,
+            tankmates: mates
+        )
+        snapshotLock.lock()
+        latestSnapshot = next
+        snapshotLock.unlock()
+    }
+
+    private func readSnapshot() -> Fish3DRenderSnapshot {
+        snapshotLock.lock()
+        let copy = latestSnapshot
+        snapshotLock.unlock()
+        return copy
+    }
+
+    var scnScene: SCNScene { scene }
+
+    @MainActor
     func attach(to view: SCNView) {
+        view.wantsLayer = true
+        view.layer?.isOpaque = false
+        view.layer?.backgroundColor = NSColor.clear.cgColor
         view.scene = scene
         view.backgroundColor = .clear
         view.allowsCameraControl = false
@@ -166,15 +260,13 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         let spin = SCNNode()
         let modelCopy = proto.clone()
 
-        // Blender exported Z-up, +X forward; USDZ usually imports Y-up — normalize orientation cleanly
-        // Inspect bounding box so tall axis is Y (vertical) and length axis is X (horizontal)
+        // Normalize orientation so fish stands upright (+Y up, +X forward) regardless of USDZ axis conversion
         let (bmin, bmax) = modelCopy.boundingBox
         let dx = bmax.x - bmin.x
         let dy = bmax.y - bmin.y
         let dz = bmax.z - bmin.z
         if dz > dy * 1.15 && dx >= dy {
-            // Z-up -> rotate -90° around X so fish stands upright (+Y up, +X right)
-            modelCopy.eulerAngles = SCNVector3(-Float.pi / 2.0, 0, 0)
+            modelCopy.eulerAngles = SCNVector3(-CGFloat.pi / 2.0, 0, 0)
         }
 
         // Deep-copy geometries & materials so each fish in the school has its own live color morph!
@@ -198,40 +290,33 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         }
 
         spin.addChildNode(modelCopy)
-        spin.scale = SCNVector3(scale, scale, scale)
+        spin.scale = SCNVector3(CGFloat(scale), CGFloat(scale), CGFloat(scale))
         root.addChildNode(spin)
 
         return Fish3DInstance(root: root, bodySpin: spin, colorableMaterials: colorable, phase: phase)
     }
 
+    // Runs on SceneKit's background render thread — strictly lock-safe, zero MainActor calls!
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
-        guard let brain else { return }
-
-        let snap = MainActor.assumeIsolated {
-            (
-                offset: brain.fishOffset,
-                hue: Float(brain.state.fishHueDegrees),
-                sat: Float(brain.state.fishSaturation),
-                isSleeping: brain.state.isSleeping,
-                isDead: brain.state.health <= 0.01,
-                hasFlakes: !brain.flakes.isEmpty,
-                tankmates: brain.tankmateSnapshots
-            )
-        }
+        let snap = readSnapshot()
 
         // Smooth moonlit lighting during sleep
         let targetKeyIntensity: CGFloat = snap.isSleeping ? 420 : 1250
-        keyLightNode.light?.intensity += (targetKeyIntensity - (keyLightNode.light?.intensity ?? 1250)) * 0.06
+        if let light = keyLightNode.light {
+            light.intensity += (targetKeyIntensity - light.intensity) * 0.06
+        }
         let targetRimIntensity: CGFloat = snap.isSleeping ? 950 : 780
-        rimLightNode.light?.intensity += (targetRimIntensity - (rimLightNode.light?.intensity ?? 780)) * 0.06
+        if let light = rimLightNode.light {
+            light.intensity += (targetRimIntensity - light.intensity) * 0.06
+        }
 
         // Update hero MOPy
         if let hero = heroFish {
-            hero.applyColor(hueDegrees: snap.hue, saturation: snap.sat)
+            hero.applyColor(hueDegrees: snap.hueDegrees, saturation: snap.saturationScale)
             animateFish(
                 hero,
-                targetX: Float(snap.offset.width) / 92.0,
-                targetY: Float(-snap.offset.height) / 92.0,
+                targetX: snap.offsetX / 92.0,
+                targetY: -snap.offsetY / 92.0,
                 targetZ: 0.0,
                 time: time,
                 isSleeping: snap.isSleeping,
@@ -262,8 +347,8 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
             inst.applyColor(hueDegrees: mate.hueDegrees, saturation: mate.saturationScale)
             animateFish(
                 inst,
-                targetX: Float(mate.offset.width) / 92.0,
-                targetY: Float(-mate.offset.height) / 92.0,
+                targetX: mate.offsetX / 92.0,
+                targetY: -mate.offsetY / 92.0,
                 targetZ: mate.depthLayer * 1.25,
                 time: time,
                 isSleeping: snap.isSleeping,
@@ -295,7 +380,6 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         // Smooth 3D heading turn toward swimming direction (never snaps!)
         if abs(dx) > 0.0008 {
             let targetYaw: Float = dx >= 0 ? -0.22 : (Float.pi + 0.22)
-            // Shortest angular interpolation
             var diff = targetYaw - fish.smoothYaw
             while diff > Float.pi { diff -= 2 * Float.pi }
             while diff < -Float.pi { diff += 2 * Float.pi }
@@ -309,19 +393,21 @@ final class Fish3DOverlayCoordinator: NSObject, SCNSceneRendererDelegate {
         let swimFreq: Float = isSleeping ? 2.2 : (excited ? 7.8 : 4.4)
         let swimAmp: Float = isDead ? 0.0 : (isSleeping ? 0.04 : (0.09 + min(0.12, speed * 5.0)))
 
-        // Organic breathing bob + gentle tail propulsion yaw sway
         let bobY = isDead ? 0.0 : sin(t * 1.6) * 0.045
-        fish.rootNode.position = SCNVector3(fish.smoothPos.x, fish.smoothPos.y + bobY, fish.smoothPos.z)
+        fish.rootNode.position = SCNVector3(
+            CGFloat(fish.smoothPos.x),
+            CGFloat(fish.smoothPos.y + bobY),
+            CGFloat(fish.smoothPos.z)
+        )
 
         let bodySwayYaw = sin(t * swimFreq) * swimAmp
         let rollZ: Float = isDead ? Float.pi : (sin(t * 1.4) * 0.045 + fish.smoothPitch * (cos(fish.smoothYaw) >= 0 ? 1.0 : -1.0))
         fish.bodySpinNode.eulerAngles = SCNVector3(
-            sin(t * 1.9) * 0.03,
-            fish.smoothYaw + bodySwayYaw,
-            rollZ
+            CGFloat(sin(t * 1.9) * 0.03),
+            CGFloat(fish.smoothYaw + bodySwayYaw),
+            CGFloat(rollZ)
         )
 
-        // Tail swish & pectoral fin flutter!
         let tailYaw = CGFloat(-sin(t * swimFreq - 0.8) * (swimAmp * 2.4))
         fish.tailNode?.eulerAngles.y = tailYaw
         let pecFlutter = CGFloat(isDead ? 0.0 : sin(t * (swimFreq * 1.25)) * (isSleeping ? 0.10 : 0.28))
@@ -346,5 +432,7 @@ struct Fish3DOverlayView: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ nsView: PassthroughAquariumSCNView, context: Context) {}
+    func updateNSView(_ nsView: PassthroughAquariumSCNView, context: Context) {
+        context.coordinator.captureSnapshotFromMainActor(brain: brain)
+    }
 }

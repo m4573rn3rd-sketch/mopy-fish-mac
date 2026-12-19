@@ -312,5 +312,19 @@ final class MopyFishTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: usdzURL.path), "Missing Blender USDZ model")
         let scn = try SCNScene(url: usdzURL, options: nil)
         XCTAssertFalse(scn.rootNode.childNodes.isEmpty, "Expected 3D fish geometry nodes in mopy_parrot_4k.usdz")
+
+        // Verify Fish3DOverlayCoordinator.renderer(_:updateAtTime:) is 100% safe on SceneKit's background render thread
+        let coordinator = Fish3DOverlayCoordinator(brain: brain)
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let offscreenRenderer = SCNRenderer(device: device, options: nil)
+        offscreenRenderer.scene = coordinator.scnScene
+
+        let bgDone = expectation(description: "Background SceneKit render tick completes without MainActor crash")
+        DispatchQueue.global(qos: .userInteractive).async {
+            coordinator.renderer(offscreenRenderer, updateAtTime: 1.0)
+            coordinator.renderer(offscreenRenderer, updateAtTime: 1.016)
+            bgDone.fulfill()
+        }
+        wait(for: [bgDone], timeout: 5.0)
     }
 }
